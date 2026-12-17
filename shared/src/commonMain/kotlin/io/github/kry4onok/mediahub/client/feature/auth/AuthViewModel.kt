@@ -103,12 +103,10 @@ class AuthViewModel(
                             },
                         recovery = recovery,
                         emailError =
-                            if ((failure as? ApiFailure)?.code ==
-                                "email_already_exists"
-                            ) {
-                                "Этот email уже зарегистрирован — войдите"
-                            } else {
-                                it.emailError
+                            when ((failure as? ApiFailure)?.code) {
+                                "email_already_exists" -> "Этот email уже зарегистрирован — войдите"
+                                "invalid_email" -> "Проверьте адрес email: сервер не принимает этот домен или формат"
+                                else -> it.emailError
                             },
                         passwordError =
                             if ((failure as? ApiFailure)?.code ==

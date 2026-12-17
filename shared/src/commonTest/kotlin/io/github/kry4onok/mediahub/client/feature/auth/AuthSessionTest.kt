@@ -303,4 +303,21 @@ class AuthSessionTest {
             assertEquals("Новое имя", vm.state.value.name)
             assertNotNull(vm.state.value.message)
         }
+
+    @Test fun serverEmailRejectionAppearsAtFieldAndKeepsCredentialsInMemory() =
+        runTest {
+            val session =
+                controller {
+                    response("""{"code":"invalid_email","message":"Invalid email"}""", HttpStatusCode.BadRequest)
+                }
+            val vm = AuthViewModel(session.authRepository(), false, backgroundScope)
+            vm.email("reader@example.test")
+            vm.password("password123")
+            vm.submit()
+            runCurrent()
+            assertNotNull(vm.state.value.emailError)
+            assertEquals("reader@example.test", vm.state.value.email)
+            assertEquals("password123", vm.state.value.password)
+            assertFalse(vm.state.value.pending)
+        }
 }
