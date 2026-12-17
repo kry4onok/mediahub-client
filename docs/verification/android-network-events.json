@@ -1,0 +1,69 @@
+{
+  "rule": {
+    "mode": "pass"
+  },
+  "events": [
+    {
+      "id": 1,
+      "method": "POST",
+      "path": "/api/v1/identity/login",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 2,
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 3,
+      "method": "PATCH",
+      "path": "/api/v1/identity/me",
+      "mode": "slow-drop",
+      "forwarded": false,
+      "active": false
+    },
+    {
+      "id": 4,
+      "method": "GET",
+      "path": "/api/v1/identity/me",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 5,
+      "method": "PATCH",
+      "path": "/api/v1/identity/me",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 6,
+      "method": "PATCH",
+      "path": "/api/v1/identity/me",
+      "mode": "drop-response",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 7,
+      "method": "GET",
+      "path": "/api/v1/identity/me",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    }
+  ]
+}

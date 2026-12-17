@@ -8,11 +8,23 @@ Backend: [mediahub-server](https://github.com/kry4onok/mediahub-server). В се
 
 Требуются JDK 21, Android SDK (platform 37.1, build-tools 36.0.0) и, на macOS, Xcode с iOS Simulator. Версии Kotlin, Compose, AGP и библиотек закреплены в `gradle/libs.versions.toml`, Gradle wrapper проверяет SHA-256 дистрибутива.
 
-1. В checkout backend запустить `server/scripts/dev-up.sh` и дождаться готовности сервисов.
+1. Использовать backend из ветки `features/lab-4`, где есть точечные GET-запросы медиатеки. В checkout backend запустить `server/scripts/dev-up.sh` и дождаться готовности сервисов.
 2. Затем запускать один мобильный симулятор. На машине с 8 GB RAM холодные сборки и подготовку симуляторов выполнять последовательно.
 3. Для Android указать SDK в игнорируемом `local.properties`: `sdk.dir=/absolute/path/to/Android/sdk`.
 
 Адреса Debug по умолчанию: Android Emulator — `http://10.0.2.2:8080`, iOS Simulator — `http://localhost:8080`. Адрес меняется в приложении. Release принимает HTTPS. Android 17 требует разрешения локальной сети; iOS Debug допускает локальный HTTP. Токен хранится в Keystore/Keychain по origin; пароль существует только в памяти формы.
+
+
+Совместимую пару сервера и клиента можно получить одной командой:
+
+```sh
+git clone --branch features/lab-4 --recurse-submodules https://github.com/kry4onok/mediahub-server.git
+cd mediahub-server
+server/scripts/dev-up.sh
+cd client
+```
+
+Submodule фиксирует проверенный коммит клиента. При работе напрямую в этом репозитории backend нужно подготовить отдельно из указанной ветки.
 
 ## Сборка
 
@@ -40,7 +52,9 @@ Xcode сам вызывает Gradle для общего framework. Simulator и
 
 [USE_CASES.md](USE_CASES.md) описывает вход, регистрацию, поиск, медиатеку, прогресс и оценку, конфликт версий, удаление, профиль и восстановление после сетевой ошибки. [Условие лабораторной](docs/lab-4/assignment.md). Настоящие снимки экранов хранятся в `screens/`.
 
-Проверены сборки Android APK и iOS `.app`, KtLint и 35 общих/host-тестов. На iOS прошли регистрация, медиатека с прогрессом/оценками/удалением, профиль, восстановление Keychain и выход, а также оба сетевых сбоя с настоящим backend. Проверка полного Android-сценария и окончательный комплект материалов продолжаются.
+На Android и iOS проверены регистрация/вход, поиск, медиатека с прогрессом и оценками, удаление с подтверждением, профиль, восстановление сессии после перезапуска и выход. Долгая операция с обрывом связи и потеря ответа после сохранения показаны в настоящих приложениях на обеих платформах; счётчики подтверждают отсутствие повторной записи.
+
+Прошли 35 host-тестов, 35 тестов iOS Simulator (включая Keychain), KtLint с проверкой исходников Android launcher и сборки APK/`.app`. Подробные результаты и команды — в [документе проверки](docs/verification/README.md); [индекс снимков обеих платформ](screens/README.md).
 
 Каталог для демонстрации заполняется реальными REST-запросами:
 

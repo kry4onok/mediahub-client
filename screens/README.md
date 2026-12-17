@@ -1,37 +1,38 @@
 # Настоящие экраны MediaHub
 
-Снимки сделаны с запущенных Android/iOS-приложений, подключённых к настоящему backend. Для сетевых сценариев используется прозрачный прокси; он не подменяет API и данные. Тестовые имена и email относятся к локальным демонстрационным аккаунтам.
+Снимки сделаны с запущенных Android/iOS-приложений, подключённых к настоящему backend. Прозрачный fault proxy задерживает или обрывает реальный трафик. Пароли на снимках скрыты. Имена и email принадлежат локальным демонстрационным аккаунтам.
 
-## iOS
+| Состояние | Android | iOS |
+| --- | --- | --- |
+| Доступ к локальной сети | [снимок](android/00-local-network-access.png) | — |
+| Системное разрешение | [снимок](android/00-system-permission.png) | — |
+| Вход | [снимок](android/01-login.png) | [снимок](ios/01-login.png) |
+| Подключение | [снимок](android/02-connection.png) | [снимок](ios/02-connection.png) |
+| Ошибки регистрации | [снимок](android/03-registration-validation.png) | [снимок](ios/03-registration-validation.png) |
+| Ввод пароля | [снимок](android/03-registration-keyboard.png) | [снимок](ios/03-registration-keyboard.png) |
+| Каталог | [снимок](android/04-catalog.png) | [снимок](ios/04-catalog.png) |
+| Поиск | [снимок](android/04-catalog-search.png) | [снимок](ios/04-catalog-search.png) |
+| Произведение | [снимок](android/05-media-detail.png) | [снимок](ios/05-media-detail.png) |
+| Сохранённая запись | [снимок](android/06-entry-saved.png) | [снимок](ios/06-entry-saved.png) |
+| Медиатека | [снимок](android/07-library.png) | [снимок](ios/07-library.png) |
+| Оценка очищена | [снимок](android/08-rating-cleared.png) | [снимок](ios/08-rating-cleared.png) |
+| Выход из черновика | [снимок](android/09-unsaved-confirmation.png) | [снимок](ios/09-unsaved-confirmation.png) |
+| Подтверждение удаления | [снимок](android/10-delete-confirmation.png) | [снимок](ios/10-delete-confirmation.png) |
+| Пустая медиатека | [снимок](android/11-library-empty.png) | [снимок](ios/11-library-empty.png) |
+| Профиль | [снимок](android/12-profile.png) | [снимок](ios/12-profile.png) |
+| Подтверждение выхода | [снимок](android/13-logout-confirmation.png) | [снимок](ios/13-logout-confirmation.png) |
+| Перезапуск после выхода | [снимок](android/14-logout-persisted.png) | [снимок](ios/14-logout-persisted.png) |
+| Долгая настоящая операция | [снимок](android/15-network-loading.png) | [снимок](ios/15-network-loading-real.png) |
+| Ошибка, ввод сохранён | [снимок](android/16-network-error-draft.png) | [снимок](ios/16-network-error-draft.png) |
+| GET перед повтором | [снимок](android/17-network-reconciled-draft.png) | [снимок](ios/17-network-reconciled-draft.png) |
+| Ответ после сохранения потерян | [снимок](android/18-response-lost.png) | [снимок](ios/18-response-lost.png) |
+| Сохранение подтверждено GET | [снимок](android/19-response-recovered.png) | [снимок](ios/19-response-recovered.png) |
+| Увеличенный шрифт | [снимок](android/20-large-text-keyboard.png) | [снимок](ios/20-large-text-keyboard.png) |
+| Пустой поиск | [снимок](android/22-catalog-empty.png) | [снимок](ios/22-catalog-empty.png) |
+| Отмена смены сервера | [снимок](android/24-server-change-confirmation.png) | — |
 
-| Снимок | Состояние |
-| --- | --- |
-| [01](ios/01-login.png) | Вход |
-| [02](ios/02-connection.png) | Настройка адреса сервера |
-| [03](ios/03-registration-validation.png) | Регистрация и ошибки полей |
-| [Каталог](ios/04-catalog.png) | Реальный каталог |
-| [Поиск](ios/04-catalog-search.png) | Поиск Cowboy Bebop |
-| [05](ios/05-media-detail.png) | Детальная карточка |
-| [06](ios/06-entry-saved.png) | Редактор после сохранения |
-| [07](ios/07-library.png) | Медиатека: личная оценка и серверная оценка сообщества |
-| [08](ios/08-rating-cleared.png) | Оценка очищена |
-| [09](ios/09-unsaved-confirmation.png) | Подтверждение выхода из черновика |
-| [10](ios/10-delete-confirmation.png) | Подтверждение удаления |
-| [11](ios/11-library-empty.png) | Пустая медиатека |
-| [12](ios/12-profile.png) | Профиль после сохранения имени |
-| [13](ios/13-logout-confirmation.png) | Подтверждение выхода из аккаунта |
-| [14](ios/14-logout-persisted.png) | Новый запуск после выхода |
-| [15](ios/15-network-loading-real.png) | Настоящий PATCH в ожидании восьмисекундного обрыва; кнопки недоступны |
-| [16](ios/16-network-error-draft.png) | Конечная ошибка, введённое имя сохранено |
-| [17](ios/17-network-reconciled-draft.png) | GET проверил прежнее имя, черновик сохранён |
-| [18](ios/18-response-lost.png) | Потерян ответ уже выполненного PATCH |
-| [19](ios/19-response-recovered.png) | GET подтвердил сохранённое имя; PATCH не повторялся |
-| [20](ios/20-large-text-keyboard.png) | Увеличенный системный шрифт, форма прокручена до действия |
-| [21](ios/21-focused-form-safe-area.png) | Фокус в форме, панель остаётся в safe area |
-| [22](ios/22-catalog-empty.png) | Пустой результат поиска по настоящему API |
+Android: выделенный ARM64 Emulator API 37.0, 1080×2400. iOS: iPhone 17 Pro Simulator, iOS 26.5. Увеличенный шрифт: Android `font_scale=1.3`, iOS `extra-extra-extra-large`; после проверки исходные настройки восстановлены.
 
-Увеличенный шрифт: Simulator `extra-extra-extra-large`. Обычные снимки: iPhone 17 Pro, iOS 26.5. Внешняя оценка отсутствует у демонстрационных произведений и не выдумывается. Оценка сообщества появляется после настоящего события Kafka.
+Общий интерфейс реализован Compose. Android отдельно показывает системное разрешение локальной сети. Восстановление сессии проверено на обеих платформах: после завершения процесса и нового запуска профиль перечитан с сервера, сохранённое имя сравнено с ожидаемым.
 
-## Android
-
-Комплект Android дополняется после фактического прохождения сценариев на Android Emulator.
+[Дополнительный iOS-снимок фокуса и safe area](ios/21-focused-form-safe-area.png). Внешние рейтинги не выдумываются; оценка сообщества появляется после настоящего события Kafka. [Результаты проверки и команды](../docs/verification/README.md).
