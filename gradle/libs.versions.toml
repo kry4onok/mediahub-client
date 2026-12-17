@@ -8,7 +8,7 @@ coroutines = "1.10.2"
 lifecycle = "2.10.0"
 navigation = "2.10.0"
 activity = "1.13.0"
-ktlint = "13.1.0"
+ktlint = "14.2.0"
 
 [libraries]
 ktor-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }

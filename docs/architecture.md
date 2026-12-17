@@ -25,3 +25,5 @@ UI собирает состояние с учётом lifecycle. ViewModel жи
 Проверки разделены по границам: общие тесты бизнес-состояний и HTTP-контракта; настоящий TCP-тест отсутствия повторной отправки Android engine; Android device tests для Keystore; iOS Simulator test для Keychain; настоящие приложения с реальным API и прозрачным fault proxy. [iOS semantics Compose доступны XCTest](https://kotlinlang.org/docs/multiplatform/compose-ios-accessibility.html), поэтому тест взаимодействует с видимыми контролами без обхода бизнес-логики.
 
 Демо преподавателя [wox-ty/kmp-demo](https://github.com/wox-ty/kmp-demo) использовано как ориентир для состава платформ и материалов сдачи. Сценарии MediaHub используют собственный backend и предметную область медиатеки.
+
+Плагин KtLint закреплён на 14.2.0: поддержка встроенного Kotlin в AGP 9 появилась с 14.1.0, согласно [официальному changelog](https://github.com/JLLeitschuh/ktlint-gradle/blob/main/CHANGELOG.md). Проверка `:androidApp:ktlintMainSourceSetCheck` выполняется для исходников launcher; одного успешного `ktlintCheck` со старым плагином недостаточно, поскольку тот проверял только Gradle scripts этого модуля.
