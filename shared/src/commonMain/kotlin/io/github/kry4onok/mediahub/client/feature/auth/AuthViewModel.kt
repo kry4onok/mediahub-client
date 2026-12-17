@@ -1,5 +1,7 @@
 package io.github.kry4onok.mediahub.client.feature.auth
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.kry4onok.mediahub.client.core.network.ApiFailure
@@ -9,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -17,7 +20,6 @@ enum class AuthRecovery { NONE, LOGIN_CREATED_ACCOUNT, LOGIN_TO_CHECK }
 data class AuthState(
     val registering: Boolean = false,
     val email: String = "",
-    val password: String = "",
     val name: String = "",
     val emailError: String? = null,
     val passwordError: String? = null,
@@ -36,12 +38,26 @@ class AuthViewModel(
     private val mutable = MutableStateFlow(AuthState(registering = registering))
     val state = mutable.asStateFlow()
 
+    // One in-memory source for secure text. No Saver or SavedStateHandle.
+    val passwordInput = TextFieldState()
+
+    init {
+        work.launch {
+            snapshotFlow { passwordInput.text.toString() }.drop(1).collect {
+                mutable.update { form -> form.copy(passwordError = null) }
+            }
+        }
+    }
+
     fun email(value: String) {
         if (!state.value.pending) mutable.update { it.copy(email = value, emailError = null) }
     }
 
     fun password(value: String) {
-        if (!state.value.pending) mutable.update { it.copy(password = value, passwordError = null) }
+        if (!state.value.pending) {
+            passwordInput.edit { replace(0, length, value) }
+            mutable.update { it.copy(passwordError = null) }
+        }
     }
 
     fun name(value: String) {
@@ -63,11 +79,12 @@ class AuthViewModel(
     private fun send(loginOnly: Boolean): Job? {
         if (state.value.pending) return null
         val form = state.value
+        val password = passwordInput.text.toString()
         val registering = form.registering && !loginOnly
         val errors =
             form.copy(
                 emailError = AuthValidation.email(form.email),
-                passwordError = AuthValidation.password(form.password),
+                passwordError = AuthValidation.password(password),
                 nameError = if (registering) AuthValidation.name(form.name) else null,
                 error = null,
             )
@@ -78,11 +95,11 @@ class AuthViewModel(
             var registered = false
             try {
                 if (registering) {
-                    repository.register(form.email, form.password, form.name)
+                    repository.register(form.email, password, form.name)
                     registered = true
                 }
-                repository.login(form.email, form.password)
-                mutable.update { it.copy(password = "") }
+                repository.login(form.email, password)
+                passwordInput.edit { replace(0, length, "") }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {

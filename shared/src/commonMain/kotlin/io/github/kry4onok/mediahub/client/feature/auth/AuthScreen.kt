@@ -15,6 +15,7 @@ import io.github.kry4onok.mediahub.client.ui.components.Heading
 import io.github.kry4onok.mediahub.client.ui.components.Notice
 import io.github.kry4onok.mediahub.client.ui.components.Page
 import io.github.kry4onok.mediahub.client.ui.components.ProgressButton
+import io.github.kry4onok.mediahub.client.ui.components.SecurePasswordField
 
 @Composable
 fun AuthScreen(
@@ -37,15 +38,12 @@ fun AuthScreen(
         if (sessionError != null) Notice(sessionError, error = true)
         if (state.registering) FormField(state.name, vm::name, "Имя", state.nameError, enabled = !state.pending)
         FormField(state.email, vm::email, "Email", state.emailError, enabled = !state.pending, keyboard = KeyboardType.Email)
-        FormField(
-            state.password,
-            vm::password,
+        SecurePasswordField(
+            vm.passwordInput,
             "Пароль",
             state.passwordError,
             if (state.registering) "От 8 символов, до 72 байт UTF-8" else null,
             enabled = !state.pending,
-            keyboard = KeyboardType.Password,
-            password = true,
         )
         state.error?.let { Notice(it, error = true) }
         if (state.recovery == AuthRecovery.NONE) {

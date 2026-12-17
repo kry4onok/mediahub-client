@@ -1,6 +1,7 @@
 package io.github.kry4onok.mediahub.client.feature.auth
 
 import io.github.kry4onok.mediahub.client.core.network.ApiClient
+import io.github.kry4onok.mediahub.client.core.network.ApiFailure
 import io.github.kry4onok.mediahub.client.core.network.ServerAddress
 import io.github.kry4onok.mediahub.client.core.session.SessionController
 import io.github.kry4onok.mediahub.client.core.session.SessionStore
@@ -107,7 +108,7 @@ class AuthSessionTest {
             advanceUntilIdle()
             runCurrent()
             assertFalse(vm.state.value.pending)
-            assertEquals("password123", vm.state.value.password)
+            assertEquals("password123", vm.passwordInput.text.toString())
             assertNotNull(vm.state.value.error)
             assertNull(session.state.value.user)
         }
@@ -317,7 +318,41 @@ class AuthSessionTest {
             runCurrent()
             assertNotNull(vm.state.value.emailError)
             assertEquals("reader@example.test", vm.state.value.email)
-            assertEquals("password123", vm.state.value.password)
+            assertEquals("password123", vm.passwordInput.text.toString())
             assertFalse(vm.state.value.pending)
+        }
+
+    @Test fun submissionUsesCurrentSecureFieldBeforeAnyCollectorRuns() =
+        runTest {
+            val received = mutableListOf<String>()
+            val repository =
+                object : AuthRepository {
+                    override suspend fun register(
+                        email: String,
+                        password: String,
+                        name: String,
+                    ) = error("Login only")
+
+                    override suspend fun login(
+                        email: String,
+                        password: String,
+                    ) {
+                        received += password
+                        throw ApiFailure(401, "invalid_credentials")
+                    }
+                }
+            val vm = AuthViewModel(repository, false, backgroundScope)
+            vm.email("reader@example.com")
+            val typed = "MediaHub_UI_2026!"
+            typed.forEach { character -> vm.passwordInput.edit { replace(length, length, character.toString()) } }
+            vm.submit()
+            runCurrent()
+            assertEquals(listOf(typed), received)
+            assertEquals(typed, vm.passwordInput.text.toString())
+            assertFalse(
+                vm.state.value
+                    .toString()
+                    .contains(typed),
+            )
         }
 }

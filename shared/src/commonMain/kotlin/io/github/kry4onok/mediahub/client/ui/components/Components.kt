@@ -35,10 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -102,12 +98,7 @@ fun FormField(
     help: String? = null,
     enabled: Boolean = true,
     keyboard: KeyboardType = KeyboardType.Text,
-    password: Boolean = false,
 ) {
-    if (password) {
-        PasswordField(value, change, label, error, help, enabled)
-        return
-    }
     OutlinedTextField(
         value = value,
         onValueChange = change,
@@ -128,21 +119,15 @@ fun FormField(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PasswordField(
-    value: String,
-    change: (String) -> Unit,
+fun SecurePasswordField(
+    state: TextFieldState,
     label: String,
     error: String?,
     help: String?,
     enabled: Boolean,
 ) {
-    // Deliberately no rememberTextFieldState/Saver: passwords must never enter saved instance state.
-    val field = remember { TextFieldState(value) }
-    val onChange = rememberUpdatedState(change)
-    LaunchedEffect(value) { if (field.text.toString() != value) field.edit { replace(0, length, value) } }
-    LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect { onChange.value(it) } }
     OutlinedSecureTextField(
-        state = field,
+        state = state,
         modifier = Modifier.fillMaxWidth(),
         label = { Text(label) },
         enabled = enabled,
