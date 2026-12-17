@@ -2,6 +2,7 @@ package io.github.kry4onok.mediahub.client
 
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
 import io.github.kry4onok.mediahub.client.core.network.ServerAddress
 import io.github.kry4onok.mediahub.client.core.session.IosSessionStore
@@ -12,7 +13,10 @@ import platform.Foundation.NSUserDefaults
 import platform.UIKit.UIViewController
 
 fun createMainViewController(debug: Boolean): UIViewController =
-    ComposeUIViewController {
+    ComposeUIViewController(configure = {
+        // The shared layout handles IME insets; keep the native host and toolbar fixed.
+        onFocusBehavior = OnFocusBehavior.DoNothing
+    }) {
         val container =
             remember {
                 val preferences = NSUserDefaults.standardUserDefaults

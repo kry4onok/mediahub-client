@@ -27,3 +27,5 @@ UI собирает состояние с учётом lifecycle. ViewModel жи
 Демо преподавателя [wox-ty/kmp-demo](https://github.com/wox-ty/kmp-demo) использовано как ориентир для состава платформ и материалов сдачи. Сценарии MediaHub используют собственный backend и предметную область медиатеки.
 
 Плагин KtLint закреплён на 14.2.0: поддержка встроенного Kotlin в AGP 9 появилась с 14.1.0, согласно [официальному changelog](https://github.com/JLLeitschuh/ktlint-gradle/blob/main/CHANGELOG.md). Проверка `:androidApp:ktlintMainSourceSetCheck` выполняется для исходников launcher; одного успешного `ktlintCheck` со старым плагином недостаточно, поскольку тот проверял только Gradle scripts этого модуля.
+
+iOS host отключает автоматическое перемещение всего UIViewController при фокусе (`OnFocusBehavior.DoNothing`): отступы клавиатуры обрабатывает общий `Page.imePadding()`. Это сохраняет положение панели навигации и устраняет конкуренцию двух механизмов. Подход описан в [обсуждении JetBrains](https://github.com/JetBrains/compose-multiplatform/issues/4902) и используется в [официальных примерах iOS interop](https://kotlinlang.org/docs/multiplatform/ios-liquid-glass.html).
