@@ -1,19 +1,367 @@
 import XCTest
 
+/// These tests operate the real native application and the configured REST server.
+/// The account is disposable local demonstration data; no credentials enter app saved state.
 final class MediaHubUITests: XCTestCase {
+    private let email = "lab4.ios.20261217@example.com"
+    private let password = "MediaHub_UI_2026!"
+
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
-    func testInspectEntryScreen() throws {
-        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
-        app.launch()
-        let hasHeading = app.staticTexts["Рады видеть вас"].waitForExistence(timeout: 40)
-        print("MEDIAHUB_ACCESSIBILITY_BEGIN\n\(app.debugDescription)\nMEDIAHUB_ACCESSIBILITY_END")
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "ios-01-login"
+    private func screenshot(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
-        XCTAssertTrue(hasHeading)
+    }
+
+    private func scrollUp(_ app: XCUIApplication) {
+        // Drag the content above the keyboard, using the observed phone viewport.
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.44))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.18))
+        start.press(forDuration: 0.05, thenDragTo: end)
+    }
+
+    private func tap(_ app: XCUIApplication, _ label: String) {
+        for _ in 0..<8 {
+            let button = app.buttons[label].firstMatch
+            if button.exists && button.isHittable { button.tap(); return }
+            let text = app.staticTexts[label].firstMatch
+            if text.exists && text.isHittable { text.tap(); return }
+            scrollUp(app)
+        }
+        XCTFail("Action is unreachable: \(label)")
+    }
+
+    private func fill(_ app: XCUIApplication, _ label: String, _ value: String) {
+        // Compose exposes its editable semantics as TextView on iOS (observed in AX probe).
+        let field = app.textViews.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", label, label + ",")).firstMatch
+        for _ in 0..<8 {
+            if field.waitForExistence(timeout: 1) && field.isHittable { break }
+            scrollUp(app)
+        }
+        XCTAssertTrue(field.exists && field.isHittable, "Missing or unreachable field: \(label)")
+        let previous = field.value as? String ?? ""
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.90, dy: 0.50)).tap()
+        // A newly launched Compose host can expose AX before the first focus event arrives.
+        // Verify the real keyboard before typing instead of sending text to an unfocused field.
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 3) {
+            field.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Keyboard did not open: \(label)")
+        }
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count) + value)
+    }
+
+    private func waitText(_ app: XCUIApplication, _ value: String, timeout: TimeInterval = 20) {
+        let exists = app.staticTexts[value].firstMatch.waitForExistence(timeout: timeout)
+        if !exists { print("MEDIAHUB_FAILURE_AX\n\(app.debugDescription)") }
+        XCTAssertTrue(exists, "Missing text: \(value)")
+    }
+
+    private func openCowboy(_ app: XCUIApplication) {
+        fill(app, "Поиск по названию", "mediahub-no-such-title")
+        waitText(app, "Ничего не найдено")
+        screenshot(app, "ios-22-catalog-empty")
+        fill(app, "Поиск по названию", "Cowboy")
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Cowboy Bebop")).firstMatch
+        for _ in 0..<6 {
+            _ = card.waitForExistence(timeout: 2)
+            if card.exists && card.isHittable { break }
+            scrollUp(app)
+        }
+        XCTAssertTrue(card.exists && card.isHittable)
+        screenshot(app, "ios-04-catalog-search")
+        card.tap()
+        if !app.staticTexts["Ковбой Бибоп / Cowboy Bebop"].firstMatch.waitForExistence(timeout: 8),
+           app.buttons["Повторить загрузку"].exists {
+            // The real local backend can exceed its edge timeout on the first cold query.
+            screenshot(app, "ios-cold-backend-read-error")
+            tap(app, "Повторить загрузку")
+        }
+        waitText(app, "Ковбой Бибоп / Cowboy Bebop")
+    }
+
+    private func control(_ method: String, _ path: String, _ body: [String: Any]? = nil) -> [String: Any] {
+        var request = URLRequest(url: URL(string: "http://127.0.0.1:18081" + path)!)
+        request.httpMethod = method
+        request.timeoutInterval = 5
+        if let body {
+            request.httpBody = try! JSONSerialization.data(withJSONObject: body)
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        let completed = expectation(description: "Local proxy control")
+        var result: [String: Any] = [:]
+        URLSession.shared.dataTask(with: request) { data, response, error in
+            XCTAssertNil(error)
+            XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+            if let data { result = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:] }
+            completed.fulfill()
+        }.resume()
+        wait(for: [completed], timeout: 7)
+        return result
+    }
+
+    private func login(_ app: XCUIApplication) {
+        waitText(app, "Рады видеть вас", timeout: 40)
+        fill(app, "Email", email)
+        fill(app, "Пароль", password)
+        tap(app, "Войти")
+        waitText(app, "Найдите свою историю", timeout: 40)
+    }
+
+    private func useServer(_ app: XCUIApplication, _ origin: String) {
+        waitText(app, "Адрес сервера")
+        fill(app, "Адрес сервера", origin)
+        tap(app, "Использовать этот сервер")
+        waitText(app, "Сменить сервер?")
+        tap(app, "Сменить сервер")
+        waitText(app, "Рады видеть вас")
+    }
+
+    func testRealBackendJourney() throws {
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        app.launch()
+        if app.buttons["Профиль"].waitForExistence(timeout: 5) {
+            tap(app, "Профиль")
+            tap(app, "Выйти из аккаунта")
+            tap(app, "Выйти")
+        }
+        waitText(app, "Рады видеть вас", timeout: 40)
+        tap(app, "Сервер")
+        waitText(app, "Адрес сервера")
+        let address = app.textViews.matching(NSPredicate(format: "label BEGINSWITH %@", "Адрес сервера")).firstMatch
+        if address.value as? String != "http://localhost:8080" {
+            useServer(app, "http://localhost:8080")
+        } else {
+            tap(app, "Назад")
+        }
+        app.terminate()
+        try verifyRapidSecureInputKeepsAllCharacters()
+        try verifyRegisterUsingRealApi()
+        try verifyCompleteLibraryAndProfileFlowUsingRealApi()
+        try verifyNetworkFailuresUsingRealApi()
+    }
+
+    func testLargeTextFormAccess() throws {
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        app.launch()
+        waitText(app, "Рады видеть вас", timeout: 40)
+        tap(app, "Создать аккаунт")
+        waitText(app, "Ваша следующая история")
+        fill(app, "Имя", "Reader iOS")
+        fill(app, "Email", email)
+        fill(app, "Пароль", password)
+        let create = app.buttons["Создать аккаунт"].firstMatch
+        for _ in 0..<8 {
+            if create.exists && create.isHittable { break }
+            scrollUp(app)
+        }
+        XCTAssertTrue(create.exists && create.isHittable)
+        screenshot(app, "ios-20-large-text-keyboard")
+    }
+
+    func testFocusedFormKeepsToolbarInsideSafeArea() throws {
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        app.launch()
+        waitText(app, "Рады видеть вас", timeout: 40)
+        let toolbarTop = app.buttons["Сервер"].frame.minY
+        tap(app, "Создать аккаунт")
+        tap(app, "Создать аккаунт")
+        waitText(app, "Имя должно содержать от 2 до 50 символов")
+        screenshot(app, "ios-21-validation-safe-area")
+        XCTAssertGreaterThanOrEqual(app.buttons["Сервер"].frame.minY, toolbarTop - 1)
+        fill(app, "Имя", "Reader iOS")
+        fill(app, "Email", email)
+        fill(app, "Пароль", password)
+        let create = app.buttons["Создать аккаунт"].firstMatch
+        for _ in 0..<8 {
+            if create.exists && create.isHittable { break }
+            scrollUp(app)
+        }
+        screenshot(app, "ios-21-focused-form-safe-area")
+        // Focusing a field may scroll the form, but must not pan the fixed toolbar.
+        XCTAssertGreaterThanOrEqual(app.buttons["Сервер"].frame.minY, toolbarTop - 1)
+    }
+
+    private func verifyNetworkFailuresUsingRealApi() throws {
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        app.launch()
+        waitText(app, "Рады видеть вас", timeout: 40)
+        tap(app, "Сервер")
+        useServer(app, "http://localhost:18080")
+        login(app)
+        tap(app, "Профиль")
+        waitText(app, "Личное пространство")
+        let name = "Network iOS " + String(UUID().uuidString.prefix(6))
+        fill(app, "Имя", name)
+        let initial = (control("GET", "/state")["events"] as? [[String: Any]] ?? []).count
+        _ = control("POST", "/rule", ["mode": "slow-drop", "method": "PATCH", "path": "/api/v1/identity/me", "delay": 8])
+        // Two real rapid taps while the first write is deliberately slow must produce one PATCH.
+        app.buttons["Сохранить имя"].doubleTap()
+        screenshot(app, "ios-15-network-loading")
+        waitText(app, "Ответ о сохранении потерян. Сначала проверим имя на сервере", timeout: 25)
+        screenshot(app, "ios-16-network-error-draft")
+        XCTAssertEqual(app.textViews["Имя"].firstMatch.value as? String, name)
+        let events = control("GET", "/state")["events"] as? [[String: Any]] ?? []
+        XCTAssertEqual(events.dropFirst(initial).filter { $0["method"] as? String == "PATCH" }.count, 1)
+        tap(app, "Проверить изменения")
+        let message = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "На сервере:")).firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 20))
+        screenshot(app, "ios-17-network-reconciled-draft")
+        tap(app, "Сохранить имя")
+        waitText(app, "Имя сохранено")
+        let committedName = "Lost iOS " + String(UUID().uuidString.prefix(6))
+        fill(app, "Имя", committedName)
+        let before = (control("GET", "/state")["events"] as? [[String: Any]] ?? []).count
+        _ = control("POST", "/rule", ["mode": "drop-response", "method": "PATCH", "path": "/api/v1/identity/me"])
+        tap(app, "Сохранить имя")
+        waitText(app, "Ответ о сохранении потерян. Сначала проверим имя на сервере")
+        screenshot(app, "ios-18-response-lost")
+        tap(app, "Проверить изменения")
+        waitText(app, "Сервер подтвердил сохранённое имя")
+        screenshot(app, "ios-19-response-recovered")
+        let after = control("GET", "/state")["events"] as? [[String: Any]] ?? []
+        XCTAssertEqual(after.dropFirst(before).filter { $0["method"] as? String == "PATCH" }.count, 1)
+        XCTAssertEqual(app.textViews["Имя"].firstMatch.value as? String, committedName)
+        tap(app, "Настройки подключения")
+        useServer(app, "http://localhost:8080")
+    }
+
+    private func verifyRapidSecureInputKeepsAllCharacters() throws {
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        for attempt in 1...3 {
+            app.terminate()
+            app.launch()
+            waitText(app, "Рады видеть вас", timeout: 40)
+            fill(app, "Пароль", password)
+            let field = app.textViews.matching(NSPredicate(format: "label BEGINSWITH %@", "Пароль")).firstMatch
+            XCTAssertEqual(field.value as? String, password, "Secure input lost characters on attempt \(attempt)")
+        }
+    }
+
+    private func verifyRegisterUsingRealApi() throws {
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        app.launch()
+        waitText(app, "Рады видеть вас", timeout: 40)
+        screenshot(app, "ios-01-login")
+        tap(app, "Сервер")
+        waitText(app, "Адрес сервера")
+        screenshot(app, "ios-02-connection")
+        tap(app, "Проверить соединение")
+        waitText(app, "Соединение установлено. Каталог доступен")
+        tap(app, "Назад")
+        tap(app, "Создать аккаунт")
+        waitText(app, "Ваша следующая история")
+        tap(app, "Создать аккаунт")
+        waitText(app, "Имя должно содержать от 2 до 50 символов")
+        screenshot(app, "ios-03-registration-validation")
+        fill(app, "Имя", "Reader iOS")
+        fill(app, "Email", email)
+        fill(app, "Пароль", password)
+        screenshot(app, "ios-03-registration-keyboard")
+        tap(app, "Создать аккаунт")
+        let catalog = app.staticTexts["Найдите свою историю"].firstMatch
+        if !catalog.waitForExistence(timeout: 20) {
+            let existing = app.staticTexts["Этот email уже зарегистрирован — войдите"].firstMatch
+            if existing.exists {
+                tap(app, "Уже есть аккаунт? Войти")
+                tap(app, "Войти")
+            }
+        }
+        waitText(app, "Найдите свою историю")
+        print("MEDIAHUB_CATALOG_ACCESSIBILITY_BEGIN\n\(app.debugDescription)\nMEDIAHUB_CATALOG_ACCESSIBILITY_END")
+        screenshot(app, "ios-04-catalog")
+    }
+
+    private func verifyCompleteLibraryAndProfileFlowUsingRealApi() throws {
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        app.launch()
+        if app.staticTexts["Рады видеть вас"].waitForExistence(timeout: 3) {
+            fill(app, "Email", email)
+            fill(app, "Пароль", password)
+            tap(app, "Войти")
+        }
+        waitText(app, "Найдите свою историю", timeout: 40)
+        openCowboy(app)
+        screenshot(app, "ios-05-media-detail")
+        if app.buttons["Добавить в медиатеку"].exists {
+            tap(app, "Добавить в медиатеку")
+            if !app.buttons["Изменить прогресс и оценку"].waitForExistence(timeout: 8),
+               app.buttons["Проверить изменения"].exists {
+                screenshot(app, "ios-cold-add-uncertain")
+                tap(app, "Проверить изменения")
+                if app.buttons["Добавить в медиатеку"].waitForExistence(timeout: 10) {
+                    // A real GET has confirmed absence. This is an explicit user retry.
+                    tap(app, "Добавить в медиатеку")
+                }
+            }
+        }
+        XCTAssertTrue(app.buttons["Изменить прогресс и оценку"].waitForExistence(timeout: 20))
+        tap(app, "Изменить прогресс и оценку")
+        waitText(app, "Ваш прогресс и личная оценка")
+        fill(app, "Просмотрено частей", "3")
+        fill(app, "Ваша оценка", "8")
+        tap(app, "Сохранить изменения")
+        waitText(app, "Изменения сохранены")
+        screenshot(app, "ios-06-entry-saved")
+        tap(app, "Назад")
+        waitText(app, "Прогресс: 3 из 26 · ваша оценка: 8")
+        tap(app, "Назад")
+        tap(app, "Медиатека")
+        waitText(app, "Ваша коллекция")
+        waitText(app, "Ваша оценка: 8")
+        screenshot(app, "ios-07-library")
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Cowboy Bebop")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        card.tap()
+        tap(app, "Убрать оценку")
+        tap(app, "Сохранить изменения")
+        waitText(app, "Изменения сохранены")
+        screenshot(app, "ios-08-rating-cleared")
+        fill(app, "Ваша оценка", "6")
+        tap(app, "Назад")
+        waitText(app, "Несохранённые изменения")
+        screenshot(app, "ios-09-unsaved-confirmation")
+        tap(app, "Отмена")
+        tap(app, "Назад")
+        tap(app, "Сохранить и выйти")
+        waitText(app, "Ваша оценка: 6")
+        card.tap()
+        tap(app, "Удалить из медиатеки")
+        waitText(app, "Удалить запись?")
+        screenshot(app, "ios-10-delete-confirmation")
+        tap(app, "Отмена")
+        waitText(app, "Ваш прогресс и личная оценка")
+        tap(app, "Удалить из медиатеки")
+        tap(app, "Удалить")
+        waitText(app, "Начните свою коллекцию")
+        screenshot(app, "ios-11-library-empty")
+        tap(app, "Профиль")
+        waitText(app, "Личное пространство")
+        let updatedName = "Reader iOS " + String(UUID().uuidString.prefix(6))
+        fill(app, "Имя", updatedName)
+        tap(app, "Сохранить имя")
+        waitText(app, "Имя сохранено")
+        screenshot(app, "ios-12-profile")
+        app.terminate()
+        app.launch()
+        waitText(app, "Найдите свою историю", timeout: 40)
+        tap(app, "Профиль")
+        let name = app.textViews["Имя"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 20))
+        XCTAssertEqual(name.value as? String, updatedName)
+        tap(app, "Выйти из аккаунта")
+        waitText(app, "Выйти из аккаунта?")
+        screenshot(app, "ios-13-logout-confirmation")
+        tap(app, "Отмена")
+        tap(app, "Выйти из аккаунта")
+        tap(app, "Выйти")
+        waitText(app, "Рады видеть вас")
+        app.terminate()
+        app.launch()
+        waitText(app, "Рады видеть вас", timeout: 40)
+        screenshot(app, "ios-14-logout-persisted")
     }
 }
