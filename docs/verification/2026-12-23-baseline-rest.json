@@ -1,0 +1,61 @@
+{
+  "scenario": "Real REST create/rate/read/delete with asynchronous Kafka rating projection",
+  "result": "passed",
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/api/v1/identity/register",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/identity/login",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/library/items",
+      "status": 201
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/library/items/fc2f896c-1e9c-4dc0-883f-9817c637724e",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/library/items/fc2f896c-1e9c-4dc0-883f-9817c637724e",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/catalog/items/2ab061dc-50aa-4f20-bbda-f0fee8b6048d",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/catalog/items/2ab061dc-50aa-4f20-bbda-f0fee8b6048d",
+      "status": 200
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/library/items/fc2f896c-1e9c-4dc0-883f-9817c637724e",
+      "status": 204
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/catalog/items/2ab061dc-50aa-4f20-bbda-f0fee8b6048d",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/catalog/items/2ab061dc-50aa-4f20-bbda-f0fee8b6048d",
+      "status": 200
+    }
+  ]
+}

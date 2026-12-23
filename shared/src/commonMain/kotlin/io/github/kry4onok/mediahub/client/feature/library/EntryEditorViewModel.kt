@@ -31,6 +31,7 @@ data class EntryEditorState(
     val uncertain: Boolean = false,
     val conflict: Boolean = false,
     val deleted: Boolean = false,
+    val missing: Boolean = false,
     val deleteDialog: Boolean = false,
     val progressError: String? = null,
     val ratingError: String? = null,
@@ -53,10 +54,10 @@ class EntryEditorViewModel(
     val state = mutable.asStateFlow()
     private var sent: EntryUpdateRequest? = null
     private var deleting = false
-    private val editable: Boolean get() = !state.value.pending && !state.value.loading && !state.value.deleted
+    private val editable: Boolean get() = !state.value.pending && !state.value.loading && !state.value.deleted && !state.value.missing
 
     fun load(): Job? {
-        if (!editable || state.value.uncertain || state.value.conflict) return null
+        if (!editable || state.value.base != null || state.value.uncertain || state.value.conflict) return null
         mutable.update { it.copy(loading = true, error = null) }
         return work.launch {
             try {
@@ -74,11 +75,16 @@ class EntryEditorViewModel(
     }
 
     fun rating(value: String) {
-        if (editable) mutable.update { it.copy(draft = it.draft.copy(rating = value), ratingError = null, message = null) }
+        if (editable &&
+            !state.value.uncertain &&
+            !state.value.conflict
+        ) {
+            mutable.update { it.copy(draft = it.draft.copy(rating = value), ratingError = null, message = null) }
+        }
     }
 
     fun progress(value: String) {
-        if (!editable) return
+        if (!editable || state.value.uncertain || state.value.conflict) return
         mutable.update {
             val number = value.toIntOrNull()
             val total = it.media?.totalUnits
@@ -95,7 +101,7 @@ class EntryEditorViewModel(
     }
 
     fun status(value: String) {
-        if (!editable || value !in libraryStatuses) return
+        if (!editable || state.value.uncertain || state.value.conflict || value !in libraryStatuses) return
         mutable.update {
             it.copy(
                 draft =
@@ -248,10 +254,17 @@ class EntryEditorViewModel(
                     library.changed()
                     mutable.update {
                         it.copy(
-                            deleted = true,
+                            deleted = deleting,
+                            missing = !deleting,
                             uncertain = false,
                             conflict = false,
-                            message = "Сервер подтвердил отсутствие записи",
+                            error =
+                                if (deleting) {
+                                    null
+                                } else {
+                                    "Запись удалена другим клиентом. Ваш черновик сохранён на экране; перепишите его перед выходом"
+                                },
+                            message = if (deleting) "Сервер подтвердил отсутствие записи" else null,
                         )
                     }
                 } else {

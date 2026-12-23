@@ -39,7 +39,7 @@ class MediaDetailViewModel(
 
     fun load(): Job? {
         if (state.value.pending || state.value.uncertain) return null
-        mutable.update { it.copy(pending = true, error = null) }
+        mutable.update { it.copy(pending = true, error = null, message = null) }
         return work.launch {
             try {
                 coroutineScope {
@@ -84,7 +84,7 @@ class MediaDetailViewModel(
 
     fun reconcile(): Job? {
         if (state.value.pending || !state.value.uncertain) return null
-        mutable.update { it.copy(pending = true, error = null) }
+        mutable.update { it.copy(pending = true, error = null, message = null) }
         return work.launch {
             try {
                 val entry = library.byMedia(id)

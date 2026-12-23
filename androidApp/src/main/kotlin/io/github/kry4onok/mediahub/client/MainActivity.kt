@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,7 +50,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         updatePermission()
         setContent { AndroidContent(model.container) }
     }
@@ -123,8 +127,8 @@ class AndroidApplicationModel(
 
 private fun isLocal(origin: String): Boolean {
     val host =
-        URI(origin)
-            .host
+        runCatching { URI(origin).host }
+            .getOrNull()
             .orEmpty()
             .lowercase()
             .removePrefix("[")

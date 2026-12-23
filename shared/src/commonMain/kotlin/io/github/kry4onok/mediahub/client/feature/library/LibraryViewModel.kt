@@ -71,7 +71,15 @@ class LibraryViewModel(
             offset = 0
             catalog.clearCache()
         }
-        mutable.update { it.copy(loading = !more, loadingMore = more, error = null) }
+        mutable.update {
+            it.copy(
+                loading = !more,
+                loadingMore = more,
+                error = null,
+                rows = if (more) it.rows else emptyList(),
+                hasMore = more && it.hasMore,
+            )
+        }
         request =
             work.launch {
                 try {

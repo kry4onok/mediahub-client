@@ -5,7 +5,7 @@ import MediaHubShared
 struct MediaHubApp: App {
     var body: some Scene {
         WindowGroup {
-            ComposeView().ignoresSafeArea(.all)
+            ComposeView().ignoresSafeArea(.all).preferredColorScheme(.dark)
         }
     }
 }

@@ -452,4 +452,168 @@ class LibraryFlowTest {
             assertEquals(2, fixture.catalog.media("m1", refresh = true).ratingsCount)
             assertEquals(2, reads)
         }
+
+    @Test fun recompositionDoesNotReloadAnInitializedEditorOrOverwriteItsDraft() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            var reads = 0
+            fixture.handler = { request ->
+                if (request.url.encodedPath.startsWith("/api/v1/catalog")) {
+                    json(Json.encodeToString(media))
+                } else {
+                    reads++
+                    json(Json.encodeToString(entry))
+                }
+            }
+            val vm = EntryEditorViewModel("e1", fixture.catalog, fixture.library, backgroundScope)
+            vm.load()
+            runCurrent()
+            vm.rating("8")
+            vm.load()
+            runCurrent()
+            assertEquals("8", vm.state.value.draft.rating)
+            assertEquals(1, reads)
+            assertTrue(vm.state.value.hasChanges)
+        }
+
+    @Test fun uncertainSaveFreezesEditsUntilReadThenAllowsExplicitRatingRemoval() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            var server = entry
+            var patches = 0
+            fixture.handler = { request ->
+                when {
+                    request.url.encodedPath.startsWith("/api/v1/catalog") -> json(Json.encodeToString(media))
+                    request.method == HttpMethod.Patch -> {
+                        patches++
+                        if (patches == 1) {
+                            server = entry.copy(rating = 7, version = 2)
+                            error("response lost after commit")
+                        } else {
+                            val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                            assertEquals("true", body.getValue("clearRating").jsonPrimitive.content)
+                            server = server.copy(rating = null, version = 3)
+                            json(Json.encodeToString(server))
+                        }
+                    }
+                    else -> json(Json.encodeToString(server))
+                }
+            }
+            val vm = EntryEditorViewModel("e1", fixture.catalog, fixture.library, backgroundScope)
+            vm.load()
+            runCurrent()
+            vm.rating("7")
+            vm.save()
+            runCurrent()
+            vm.rating("")
+            vm.progress("4")
+            vm.status("ON_HOLD")
+            assertEquals(EntryDraft(rating = "7"), vm.state.value.draft)
+            vm.reconcile()
+            runCurrent()
+            assertEquals("7", vm.state.value.draft.rating)
+            assertEquals(1, patches)
+            vm.rating("")
+            vm.save()
+            runCurrent()
+            assertEquals(2, patches)
+            assertNull(
+                vm.state.value.base
+                    ?.rating,
+            )
+            assertEquals("", vm.state.value.draft.rating)
+        }
+
+    @Test fun missingRecordDuringPatchReconciliationKeepsDraftAndDoesNotNavigateAway() =
+        runTest {
+            for (conflict in listOf(false, true)) {
+                val fixture = Fixture()
+                fixture.login()
+                var patches = 0
+                fixture.handler = { request ->
+                    when {
+                        request.url.encodedPath.startsWith("/api/v1/catalog") -> json(Json.encodeToString(media))
+                        request.method == HttpMethod.Patch -> {
+                            patches++
+                            if (conflict) {
+                                json("""{"code":"concurrent_library_update","message":"changed"}""", HttpStatusCode.Conflict)
+                            } else {
+                                error("response lost")
+                            }
+                        }
+                        patches > 0 -> json("""{"code":"library_entry_not_found","message":"absent"}""", HttpStatusCode.NotFound)
+                        else -> json(Json.encodeToString(entry))
+                    }
+                }
+                val vm = EntryEditorViewModel("e1", fixture.catalog, fixture.library, backgroundScope)
+                vm.load()
+                runCurrent()
+                vm.rating("8")
+                vm.save()
+                runCurrent()
+                vm.reconcile()
+                runCurrent()
+                assertFalse(vm.state.value.deleted)
+                assertEquals("8", vm.state.value.draft.rating)
+                assertTrue(vm.state.value.hasChanges)
+                assertNotNull(vm.state.value.error)
+                vm.save()
+                runCurrent()
+                assertEquals(1, patches)
+            }
+        }
+
+    @Test fun failedNewFilterDoesNotDisplayRowsOrPaginationFromPreviousFilter() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            fixture.handler = { request ->
+                when {
+                    request.url.encodedPath.startsWith("/api/v1/catalog") -> json(Json.encodeToString(media))
+                    request.url.parameters["status"] == "COMPLETED" ->
+                        json("""{"code":"unavailable","message":"down"}""", HttpStatusCode.ServiceUnavailable)
+                    else -> json(Json.encodeToString(List(20) { entry.copy(id = "e$it") }))
+                }
+            }
+            val vm = LibraryViewModel(fixture.library, fixture.catalog, backgroundScope)
+            vm.reload()
+            runCurrent()
+            assertEquals(20, vm.state.value.rows.size)
+            assertTrue(vm.state.value.hasMore)
+            vm.filter("COMPLETED")
+            runCurrent()
+            assertEquals("COMPLETED", vm.state.value.status)
+            assertNotNull(vm.state.value.error)
+            assertTrue(
+                vm.state.value.rows
+                    .isEmpty(),
+            )
+            assertFalse(vm.state.value.hasMore)
+        }
+
+    @Test fun reloadingDetailAfterExternalDeletionClearsObsoleteAddedMessage() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            fixture.handler = { request ->
+                when {
+                    request.url.encodedPath.startsWith("/api/v1/catalog") -> json(Json.encodeToString(media))
+                    request.method == HttpMethod.Post -> json(Json.encodeToString(entry), HttpStatusCode.Created)
+                    else -> json("""{"code":"library_entry_not_found","message":"absent"}""", HttpStatusCode.NotFound)
+                }
+            }
+            val vm = MediaDetailViewModel("m1", fixture.catalog, fixture.library, backgroundScope)
+            vm.load()
+            runCurrent()
+            vm.add()
+            runCurrent()
+            assertNotNull(vm.state.value.message)
+            assertNotNull(vm.state.value.entry)
+            vm.load()
+            runCurrent()
+            assertNull(vm.state.value.entry)
+            assertNull(vm.state.value.message)
+        }
 }

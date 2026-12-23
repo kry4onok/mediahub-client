@@ -37,7 +37,6 @@ fun ProfileScreen(
         } else {
             ProgressButton("Сохранить имя", state.pending, state.name.trim() != user.displayName) { vm.save() }
         }
-        Text("Подключение: $origin")
         TextButton(onClick = settings, enabled = !state.pending) { Text("Настройки подключения") }
         TextButton(onClick = { confirmLogout = true }, enabled = !state.pending) { Text("Выйти из аккаунта") }
     }

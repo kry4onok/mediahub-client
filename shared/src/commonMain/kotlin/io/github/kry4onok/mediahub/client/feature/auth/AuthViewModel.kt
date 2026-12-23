@@ -106,6 +106,9 @@ class AuthViewModel(
                 val recovery =
                     when {
                         registered -> AuthRecovery.LOGIN_CREATED_ACCOUNT
+                        loginOnly &&
+                            form.recovery == AuthRecovery.LOGIN_TO_CHECK &&
+                            (failure as? ApiFailure)?.code == "invalid_credentials" -> AuthRecovery.NONE
                         registering && (failure as? ApiFailure)?.resultMayBeUnknown == true -> AuthRecovery.LOGIN_TO_CHECK
                         else -> state.value.recovery
                     }
@@ -114,6 +117,8 @@ class AuthViewModel(
                         error =
                             when {
                                 registered -> "Аккаунт создан. Вход не завершён — попробуйте войти"
+                                loginOnly && form.recovery == AuthRecovery.LOGIN_TO_CHECK && recovery == AuthRecovery.NONE ->
+                                    "Вход не выполнен. Проверьте данные или явно повторите регистрацию; предыдущий результат неизвестен"
                                 recovery == AuthRecovery.LOGIN_TO_CHECK -> "Ответ о регистрации потерян. Попробуйте войти с этими данными"
                                 (failure as? ApiFailure)?.code == "invalid_credentials" -> "Проверьте email и пароль"
                                 else -> failure.safeMessage()

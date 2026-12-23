@@ -1,0 +1,419 @@
+{
+  "rule": {
+    "mode": "pass"
+  },
+  "events": [
+    {
+      "id": 1,
+      "method": "POST",
+      "path": "/api/v1/identity/login",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 2,
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 3,
+      "method": "PATCH",
+      "path": "/api/v1/identity/me",
+      "mode": "slow-drop",
+      "forwarded": false,
+      "active": false
+    },
+    {
+      "id": 4,
+      "method": "GET",
+      "path": "/api/v1/identity/me",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 5,
+      "method": "PATCH",
+      "path": "/api/v1/identity/me",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 6,
+      "method": "PATCH",
+      "path": "/api/v1/identity/me",
+      "mode": "drop-response",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 7,
+      "method": "GET",
+      "path": "/api/v1/identity/me",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 8,
+      "method": "POST",
+      "path": "/api/v1/identity/login",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 504
+    },
+    {
+      "id": 9,
+      "method": "POST",
+      "path": "/api/v1/identity/register",
+      "mode": "slow-drop",
+      "forwarded": false,
+      "active": false
+    },
+    {
+      "id": 10,
+      "method": "POST",
+      "path": "/api/v1/identity/login",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 401
+    },
+    {
+      "id": 11,
+      "method": "POST",
+      "path": "/api/v1/identity/register",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 201
+    },
+    {
+      "id": 12,
+      "method": "POST",
+      "path": "/api/v1/identity/login",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 13,
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 14,
+      "method": "POST",
+      "path": "/api/v1/identity/login",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 15,
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 16,
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 17,
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 18,
+      "method": "GET",
+      "path": "/api/v1/catalog/items/4fbcbeb7-8f19-4334-8ef0-1149b804595f",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 19,
+      "method": "GET",
+      "path": "/api/v1/library/items/by-media/4fbcbeb7-8f19-4334-8ef0-1149b804595f",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 504
+    },
+    {
+      "id": 20,
+      "method": "GET",
+      "path": "/api/v1/identity/me",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 21,
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 22,
+      "method": "POST",
+      "path": "/api/v1/identity/login",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 23,
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 24,
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 25,
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 26,
+      "method": "GET",
+      "path": "/api/v1/catalog/items/4fbcbeb7-8f19-4334-8ef0-1149b804595f",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 27,
+      "method": "GET",
+      "path": "/api/v1/library/items/by-media/4fbcbeb7-8f19-4334-8ef0-1149b804595f",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 28,
+      "method": "GET",
+      "path": "/api/v1/library/items/f0662574-3c67-4551-ab82-34709d33467b",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 29,
+      "method": "PATCH",
+      "path": "/api/v1/library/items/f0662574-3c67-4551-ab82-34709d33467b",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 409
+    },
+    {
+      "id": 30,
+      "method": "GET",
+      "path": "/api/v1/identity/me",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 31,
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 32,
+      "method": "POST",
+      "path": "/api/v1/identity/login",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 33,
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 34,
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 35,
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 36,
+      "method": "GET",
+      "path": "/api/v1/catalog/items/4fbcbeb7-8f19-4334-8ef0-1149b804595f",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 37,
+      "method": "GET",
+      "path": "/api/v1/library/items/by-media/4fbcbeb7-8f19-4334-8ef0-1149b804595f",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 38,
+      "method": "GET",
+      "path": "/api/v1/library/items/a17ac090-b75b-4b89-bfd4-df3b46326be9",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 39,
+      "method": "PATCH",
+      "path": "/api/v1/library/items/a17ac090-b75b-4b89-bfd4-df3b46326be9",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 409
+    },
+    {
+      "id": 40,
+      "method": "GET",
+      "path": "/api/v1/library/items/a17ac090-b75b-4b89-bfd4-df3b46326be9",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 41,
+      "method": "PATCH",
+      "path": "/api/v1/library/items/a17ac090-b75b-4b89-bfd4-df3b46326be9",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 42,
+      "method": "PATCH",
+      "path": "/api/v1/library/items/a17ac090-b75b-4b89-bfd4-df3b46326be9",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 409
+    },
+    {
+      "id": 43,
+      "method": "GET",
+      "path": "/api/v1/library/items/a17ac090-b75b-4b89-bfd4-df3b46326be9",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 404
+    },
+    {
+      "id": 44,
+      "method": "GET",
+      "path": "/api/v1/library/items/by-media/4fbcbeb7-8f19-4334-8ef0-1149b804595f",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 404
+    },
+    {
+      "id": 45,
+      "method": "GET",
+      "path": "/api/v1/catalog/items/4fbcbeb7-8f19-4334-8ef0-1149b804595f",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 46,
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    }
+  ]
+}

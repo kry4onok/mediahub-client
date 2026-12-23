@@ -133,7 +133,7 @@ private fun AnonymousNavigation(
                 }
             } else {
                 val vm = viewModel { AuthViewModel(container.session.authRepository()) }
-                AuthScreen(vm, state.address.origin, state.error, settings)
+                AuthScreen(vm, state.error, settings)
             }
         }
         composable<Connection> {

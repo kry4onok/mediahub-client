@@ -24,4 +24,31 @@ class ServerAddressTest {
             assertFailsWith<IllegalArgumentException>(invalid) { ServerAddress.parse(invalid) }
         }
     }
+
+    @Test fun ipv6OriginsRemainCanonicalAfterSavingAndRestoring() {
+        for (origin in listOf("http://[::1]:8080", "https://[2001:db8::1]", "http://[::ffff:192.168.1.1]:8080")) {
+            assertEquals(origin, ServerAddress.parse(origin).origin)
+            assertEquals(origin, ServerAddress.parse(ServerAddress.parse(origin).origin).origin)
+        }
+    }
+
+    @Test fun rejectsMalformedAuthorityInsteadOfSavingUnusableOrigin() {
+        for (origin in listOf(
+            "http://",
+            "http:///",
+            "http://a%",
+            "http://a%20b",
+            "http://[::1",
+            "http://[[::1]]",
+            "http://[:::1]",
+            "http://a:abc",
+            "http://a:65536",
+            "http://a:",
+            "http://-bad",
+            "http://bad..host",
+            "http://256.1.1.1",
+        )) {
+            assertFailsWith<IllegalArgumentException>(origin) { ServerAddress.parse(origin) }
+        }
+    }
 }

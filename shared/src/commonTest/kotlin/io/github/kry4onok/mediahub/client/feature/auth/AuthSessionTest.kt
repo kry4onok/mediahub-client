@@ -172,6 +172,53 @@ class AuthSessionTest {
             assertEquals("reader@example.com", vm.state.value.email)
         }
 
+    @Test fun rejectedLoginAfterUnknownRegistrationAllowsExplicitRegistrationWithRetainedInput() =
+        runTest {
+            var registrations = 0
+            var logins = 0
+            val session =
+                controller { request ->
+                    if (request.url.encodedPath.endsWith("register")) {
+                        registrations++
+                        if (registrations == 1) throw javaLikeNetworkError()
+                        response(user, HttpStatusCode.Created)
+                    } else {
+                        logins++
+                        if (registrations == 1) {
+                            response("""{"code":"invalid_credentials","message":"bad"}""", HttpStatusCode.Unauthorized)
+                        } else {
+                            response(auth)
+                        }
+                    }
+                }
+            val vm = AuthViewModel(session.authRepository(), true, backgroundScope)
+            vm.email("reader@example.com")
+            vm.password("password123")
+            vm.name("Читатель")
+            vm.submit()
+            runCurrent()
+            assertEquals(AuthRecovery.LOGIN_TO_CHECK, vm.state.value.recovery)
+            vm.loginExisting()
+            runCurrent()
+            assertEquals(1, registrations)
+            assertEquals(1, logins)
+            assertEquals(AuthRecovery.NONE, vm.state.value.recovery)
+            assertTrue(vm.state.value.registering)
+            assertEquals("reader@example.com", vm.state.value.email)
+            assertEquals("Читатель", vm.state.value.name)
+            assertEquals("password123", vm.passwordInput.text.toString())
+            assertNotNull(vm.state.value.error)
+            vm.submit()
+            runCurrent()
+            assertEquals(2, registrations)
+            assertEquals(2, logins)
+            assertEquals(
+                "u1",
+                session.state.value.user
+                    ?.id,
+            )
+        }
+
     private fun javaLikeNetworkError() = IllegalStateException("connection closed")
 
     @Test fun restoreNetworkFailurePreservesTokenAndRetryRestoresUser() =

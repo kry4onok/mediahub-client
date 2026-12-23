@@ -49,6 +49,7 @@ kotlin {
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui)
             implementation(libs.compose.material3)
+            implementation(compose.components.resources)
             implementation(libs.lifecycle.viewmodel)
             implementation(libs.lifecycle.runtime)
             implementation(libs.navigation)
@@ -77,4 +78,8 @@ tasks.withType<KotlinNativeSimulatorTest>().configureEach {
 }
 tasks.named("linkDebugTestIosSimulatorArm64") {
     inputs.file("src/iosTest/resources/test-entitlements.plist")
+}
+
+compose.resources {
+    packageOfResClass = "io.github.kry4onok.mediahub.client.resources"
 }

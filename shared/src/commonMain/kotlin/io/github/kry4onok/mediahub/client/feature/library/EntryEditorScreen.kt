@@ -35,6 +35,7 @@ fun EntryEditorScreen(
     val guard = remember(vm) { EditorExitGuard() }
     val work = rememberCoroutineScope()
     val discard by guard.state.collectAsStateWithLifecycle()
+    val editable = !state.pending && !state.uncertain && !state.conflict && !state.missing
     val exit = {
         if (guard.request(state.hasChanges, state.pending || state.loading, state.uncertain || state.conflict)) back()
     }
@@ -62,7 +63,7 @@ fun EntryEditorScreen(
                 libraryStatuses.map { it to libraryStatus(it) },
                 state.draft.status,
                 { it?.let(vm::status) },
-                enabled = !state.pending,
+                enabled = editable,
             )
             FormField(
                 state.draft.progress,
@@ -70,7 +71,7 @@ fun EntryEditorScreen(
                 "Просмотрено частей",
                 state.progressError,
                 "От 0 до ${state.media?.totalUnits}",
-                !state.pending,
+                editable,
                 KeyboardType.Number,
             )
             FormField(
@@ -79,15 +80,15 @@ fun EntryEditorScreen(
                 "Ваша оценка",
                 state.ratingError,
                 "От 1 до 10. Пустое поле убирает оценку",
-                !state.pending,
+                editable,
                 KeyboardType.Number,
             )
-            TextButton(onClick = { vm.rating("") }, enabled = !state.pending && state.draft.rating.isNotBlank()) { Text("Убрать оценку") }
-            ProgressButton("Сохранить изменения", state.pending, state.hasChanges && !state.uncertain && !state.conflict) { vm.save() }
+            TextButton(onClick = { vm.rating("") }, enabled = editable && state.draft.rating.isNotBlank()) { Text("Убрать оценку") }
+            ProgressButton("Сохранить изменения", state.pending, state.hasChanges && editable) { vm.save() }
             if (!state.hasChanges && !state.pending && state.message == null) Text("Все изменения сохранены")
             TextButton(
                 onClick = vm::requestDelete,
-                enabled = !state.pending && !state.uncertain && !state.conflict,
+                enabled = editable,
             ) { Text("Удалить из медиатеки") }
         } else if (!state.loading && state.error != null) {
             TextButton(onClick = { vm.load() }) { Text("Повторить загрузку") }
@@ -104,7 +105,9 @@ fun EntryEditorScreen(
             title = { Text("Несохранённые изменения") },
             text = {
                 Text(
-                    if (state.uncertain || state.conflict) {
+                    if (state.missing) {
+                        "Запись удалена на сервере. Перед выходом перепишите нужные значения: сохранить их в эту запись уже нельзя"
+                    } else if (state.uncertain || state.conflict) {
                         "Результат последнего запроса ещё не подтверждён. Останьтесь и проверьте данные или выйдите, потеряв ввод"
                     } else {
                         "Сохраните изменения перед выходом или отбросьте введённые значения"
@@ -114,7 +117,7 @@ fun EntryEditorScreen(
             confirmButton = {
                 TextButton(onClick = {
                     guard.dismiss()
-                    if (!state.uncertain && !state.conflict) {
+                    if (!state.uncertain && !state.conflict && !state.missing) {
                         val save = vm.save()
                         if (save != null) {
                             work.launch {
@@ -131,7 +134,19 @@ fun EntryEditorScreen(
                             }
                         }
                     }
-                }) { Text(if (state.uncertain || state.conflict) "Остаться и проверить" else "Сохранить и выйти") }
+                }) {
+                    Text(
+                        if (state.missing) {
+                            "Остаться"
+                        } else if (state.uncertain ||
+                            state.conflict
+                        ) {
+                            "Остаться и проверить"
+                        } else {
+                            "Сохранить и выйти"
+                        },
+                    )
+                }
             },
             dismissButton = {
                 Column {
