@@ -1,5 +1,6 @@
 package io.github.kry4onok.mediahub.client.feature.catalog
 
+import io.github.kry4onok.mediahub.client.core.network.ExternalMediaDto
 import io.github.kry4onok.mediahub.client.core.network.MediaDto
 import io.github.kry4onok.mediahub.client.core.session.SessionController
 import kotlinx.coroutines.sync.Semaphore
@@ -22,6 +23,14 @@ class CatalogRepository(
         cache[media.id] = media
         if (cache.size > 100) cache.remove(cache.keys.first())
     }
+
+    suspend fun externalSearch(
+        provider: String,
+        query: String,
+        type: String,
+    ) = session.request(lease) { externalSearch(provider, query, type) }
+
+    suspend fun importMedia(item: ExternalMediaDto) = session.request(lease) { importExternal(item) }
 
     suspend fun search(
         query: String,

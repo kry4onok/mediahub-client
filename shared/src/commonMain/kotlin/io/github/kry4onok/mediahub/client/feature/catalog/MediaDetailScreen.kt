@@ -7,9 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.kry4onok.mediahub.client.feature.library.FavoriteButton
+import io.github.kry4onok.mediahub.client.feature.library.FavoriteViewModel
+import io.github.kry4onok.mediahub.client.ui.components.AfterHoursCover
 import io.github.kry4onok.mediahub.client.ui.components.Heading
 import io.github.kry4onok.mediahub.client.ui.components.Loading
-import io.github.kry4onok.mediahub.client.ui.components.MediaSymbol
 import io.github.kry4onok.mediahub.client.ui.components.Notice
 import io.github.kry4onok.mediahub.client.ui.components.Page
 import io.github.kry4onok.mediahub.client.ui.components.ProgressButton
@@ -20,6 +22,7 @@ import io.github.kry4onok.mediahub.client.ui.components.rating
 @Composable
 fun MediaDetailScreen(
     vm: MediaDetailViewModel,
+    favorite: FavoriteViewModel,
     revision: Long,
     back: () -> Unit,
     edit: (String) -> Unit,
@@ -28,13 +31,14 @@ fun MediaDetailScreen(
     LaunchedEffect(vm, revision) { vm.load() }
     Page("Произведение", back) {
         state.media?.let { media ->
-            MediaSymbol("catalog")
+            AfterHoursCover(media.title)
             Heading(media.title, "${mediaType(media.type)} · ${media.totalUnits} ${if (media.totalUnits == 1) "часть" else "частей"}")
             Text("Оценка сообщества", style = MaterialTheme.typography.titleMedium)
             Text("${rating(media.communityRating)} · оценок: ${media.ratingsCount}")
             Text("Внешняя оценка: ${rating(media.externalRating)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Личная оценка хранится отдельно от оценки сообщества", style = MaterialTheme.typography.bodySmall)
         }
+        FavoriteButton(favorite)
         if (state.pending) Loading(if (state.loaded) "Проверяем медиатеку…" else "Загружаем произведение…")
         state.error?.let { Notice(it, error = true) }
         state.message?.let { Notice(it) }

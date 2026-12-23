@@ -97,6 +97,221 @@ class LibraryFlowTest {
         suspend fun login() = session.authRepository().login("reader@example.com", "password123")
     }
 
+    @Test fun externalSearchAndImportUseServerMetadataAndPreventDoubleImport() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            var imports = 0
+            fixture.handler = { request ->
+                if (request.method == HttpMethod.Post) {
+                    imports++
+                    json(Json.encodeToString(media))
+                } else {
+                    assertEquals("Cowboy", request.url.parameters["query"])
+                    assertEquals("ANIME", request.url.parameters["type"])
+                    json(
+                        """[{"provider":"ANILIST","externalId":"1","type":"ANIME","title":"Cowboy Bebop","totalUnits":26,"externalRating":8.6}]""",
+                    )
+                }
+            }
+            val vm =
+                io.github.kry4onok.mediahub.client.feature.catalog
+                    .ExternalCatalogViewModel(fixture.catalog, backgroundScope)
+            vm.query("Cowboy")
+            vm.search()
+            runCurrent()
+            val item =
+                vm.state.value.items
+                    .single()
+            assertEquals(26, item.totalUnits)
+            vm.importMedia(item)
+            vm.importMedia(item)
+            runCurrent()
+            assertEquals(1, imports)
+            assertEquals("m1", vm.state.value.importedId)
+        }
+
+    @Test fun favoritesReloadFromServerWithoutRequiringProgressAndOldSessionCannotWrite() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            var selected = false
+            var writes = 0
+            fixture.handler = { request ->
+                when {
+                    request.method == HttpMethod.Put -> {
+                        selected = true
+                        writes++
+                        json("{}")
+                    }
+                    request.method == HttpMethod.Delete -> {
+                        selected = false
+                        json("", HttpStatusCode.NoContent)
+                    }
+                    request.url.encodedPath.endsWith("/favorites") -> json(if (selected) """[{"mediaId":"m1","favorite":true}]""" else "[]")
+                    request.url.encodedPath.endsWith("/favorites/m1") -> json("""{"mediaId":"m1","favorite":$selected}""")
+                    request.url.encodedPath.startsWith("/api/v1/catalog/items/") -> json(Json.encodeToString(media))
+                    else -> json("[]")
+                }
+            }
+            fixture.library.setFavorite("m1", true)
+            val fresh = LibraryRepository(fixture.session)
+            val vm = LibraryViewModel(fresh, fixture.catalog, backgroundScope)
+            vm.favoritesOnly(true)
+            runCurrent()
+            assertEquals(
+                "m1",
+                vm.state.value.favorites
+                    .single()
+                    .mediaId,
+            )
+            assertTrue(
+                vm.state.value.rows
+                    .isEmpty(),
+            )
+            assertTrue(fresh.favorite("m1").favorite)
+            fixture.session.signOut()
+            runCatching { fresh.setFavorite("m1", false) }
+            assertEquals(1, writes)
+            assertTrue(selected)
+        }
+
+    @Test fun favoriteLostResponseRequiresReadBeforeAnotherWrite() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            var writes = 0
+            var selected = false
+            fixture.handler = { request ->
+                if (request.method == HttpMethod.Put) {
+                    writes++
+                    selected = true
+                    json("{}", HttpStatusCode.GatewayTimeout)
+                } else {
+                    json("""{"mediaId":"m1","favorite":$selected}""")
+                }
+            }
+            val vm = FavoriteViewModel("m1", fixture.library, backgroundScope)
+            vm.load()
+            runCurrent()
+            vm.toggle()
+            vm.toggle()
+            runCurrent()
+            assertEquals(1, writes)
+            assertTrue(vm.state.value.uncertain)
+            vm.toggle()
+            runCurrent()
+            assertEquals(1, writes)
+            vm.load()
+            runCurrent()
+            assertTrue(vm.state.value.selected)
+            assertFalse(vm.state.value.uncertain)
+        }
+
+    @Test fun quickProgressDoubleTapAndConflictNeverReplayMutation() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            var writes = 0
+            var conflict = false
+            fixture.handler = { request ->
+                if (request.method == HttpMethod.Patch) {
+                    writes++
+                    if (conflict) {
+                        json("""{"code":"conflict","message":"changed"}""", HttpStatusCode.Conflict)
+                    } else {
+                        json(Json.encodeToString(entry.copy(progress = 1, version = 2, status = "IN_PROGRESS")))
+                    }
+                } else {
+                    json(Json.encodeToString(entry.copy(progress = 2, version = 3, status = "IN_PROGRESS")))
+                }
+            }
+            val vm = QuickProgressViewModel(fixture.library, backgroundScope)
+            vm.advance(entry, media)
+            vm.advance(entry, media)
+            runCurrent()
+            assertEquals(1, writes)
+            conflict = true
+            vm.advance(entry.copy(progress = 1, version = 2), media)
+            runCurrent()
+            assertTrue(vm.state.value.uncertain)
+            vm.advance(entry, media)
+            runCurrent()
+            assertEquals(2, writes)
+            vm.reconcile()
+            runCurrent()
+            assertFalse(vm.state.value.uncertain)
+            assertEquals(2, writes)
+            assertEquals(
+                2,
+                vm.state.value.confirmed
+                    ?.progress,
+            )
+        }
+
+    @Test fun lostQuickProgressResponseReadsCommittedValueWithoutReplayingPatch() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            var writes = 0
+            fixture.handler = { request ->
+                if (request.method == HttpMethod.Patch) {
+                    writes++
+                    json("{}", HttpStatusCode.GatewayTimeout)
+                } else {
+                    json(Json.encodeToString(entry.copy(progress = 1, version = 2, status = "IN_PROGRESS")))
+                }
+            }
+            val vm = QuickProgressViewModel(fixture.library, backgroundScope)
+            vm.advance(entry, media)
+            runCurrent()
+            assertTrue(vm.state.value.uncertain)
+            vm.advance(entry, media)
+            runCurrent()
+            vm.reconcile()
+            runCurrent()
+            assertEquals(1, writes)
+            assertEquals(
+                1,
+                vm.state.value.confirmed
+                    ?.progress,
+            )
+            assertFalse(vm.state.value.uncertain)
+        }
+
+    @Test fun quickProgressDoesNotExceedTotalOrInventMovieEpisodes() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            var body = ""
+            fixture.handler = { request ->
+                body = (request.body as TextContent).text
+                json(Json.encodeToString(entry.copy(progress = 1, version = 2, status = "COMPLETED")))
+            }
+            val vm = QuickProgressViewModel(fixture.library, backgroundScope)
+            vm.advance(entry.copy(progress = 12), media)
+            runCurrent()
+            assertEquals("", body)
+            vm.advance(entry, media.copy(type = "MOVIE", totalUnits = 1))
+            runCurrent()
+            assertEquals(
+                "COMPLETED",
+                Json
+                    .parseToJsonElement(body)
+                    .jsonObject
+                    .getValue("status")
+                    .jsonPrimitive.content,
+            )
+            assertEquals(
+                "1",
+                Json
+                    .parseToJsonElement(body)
+                    .jsonObject
+                    .getValue("progress")
+                    .jsonPrimitive.content,
+            )
+        }
+
     @Test fun latestSearchWinsAndCancelledSearchIsSilent() =
         runTest {
             val fixture = Fixture()

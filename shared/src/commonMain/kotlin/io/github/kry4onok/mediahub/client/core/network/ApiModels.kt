@@ -77,3 +77,20 @@ data class EntryUpdateRequest(
     val rating: Int? = null,
     val clearRating: Boolean = false,
 )
+
+@Serializable
+data class FavoriteDto(
+    val mediaId: String,
+    val favorite: Boolean,
+    val createdAt: String? = null,
+)
+
+@Serializable
+data class ExternalMediaDto(
+    val provider: String,
+    val externalId: String,
+    val type: String,
+    val title: String,
+    val totalUnits: Int? = null,
+    val externalRating: Double? = null,
+)

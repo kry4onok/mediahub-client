@@ -33,13 +33,17 @@ import io.github.kry4onok.mediahub.client.feature.auth.AuthViewModel
 import io.github.kry4onok.mediahub.client.feature.catalog.CatalogRepository
 import io.github.kry4onok.mediahub.client.feature.catalog.CatalogScreen
 import io.github.kry4onok.mediahub.client.feature.catalog.CatalogViewModel
+import io.github.kry4onok.mediahub.client.feature.catalog.ExternalCatalogScreen
+import io.github.kry4onok.mediahub.client.feature.catalog.ExternalCatalogViewModel
 import io.github.kry4onok.mediahub.client.feature.catalog.MediaDetailScreen
 import io.github.kry4onok.mediahub.client.feature.catalog.MediaDetailViewModel
 import io.github.kry4onok.mediahub.client.feature.library.EntryEditorScreen
 import io.github.kry4onok.mediahub.client.feature.library.EntryEditorViewModel
+import io.github.kry4onok.mediahub.client.feature.library.FavoriteViewModel
 import io.github.kry4onok.mediahub.client.feature.library.LibraryRepository
 import io.github.kry4onok.mediahub.client.feature.library.LibraryScreen
 import io.github.kry4onok.mediahub.client.feature.library.LibraryViewModel
+import io.github.kry4onok.mediahub.client.feature.library.QuickProgressViewModel
 import io.github.kry4onok.mediahub.client.feature.profile.ProfileScreen
 import io.github.kry4onok.mediahub.client.feature.profile.ProfileViewModel
 import io.github.kry4onok.mediahub.client.feature.settings.ServerConnectionScreen
@@ -57,6 +61,8 @@ import kotlinx.serialization.Serializable
 @Serializable private data object SignIn
 
 @Serializable private data object Catalog
+
+@Serializable private data object ExternalSearch
 
 @Serializable private data object Library
 
@@ -159,7 +165,7 @@ private fun AuthorizedNavigation(
     val atProfile = destination?.hasRoute<Profile>() == true
     val top: (Any) -> Unit = { route ->
         nav.navigate(route) {
-            popUpTo<Catalog> { saveState = true }
+            popUpTo<Library> { saveState = true }
             launchSingleTop = true
             restoreState =
                 true
@@ -169,16 +175,16 @@ private fun AuthorizedNavigation(
         if (atCatalog || atLibrary || atProfile) {
             NavigationBar {
                 NavigationBarItem(
+                    selected = atLibrary,
+                    onClick = { top(Library) },
+                    icon = { MediaSymbol("library") },
+                    label = { Text("Коллекция") },
+                )
+                NavigationBarItem(
                     selected = atCatalog,
                     onClick = { top(Catalog) },
                     icon = { MediaSymbol("catalog") },
                     label = { Text("Каталог") },
-                )
-                NavigationBarItem(
-                    selected = atLibrary,
-                    onClick = { top(Library) },
-                    icon = { MediaSymbol("library") },
-                    label = { Text("Медиатека") },
                 )
                 NavigationBarItem(
                     selected = atProfile,
@@ -189,19 +195,25 @@ private fun AuthorizedNavigation(
             }
         }
     }) { padding ->
-        NavHost(nav, startDestination = Catalog, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
+        NavHost(nav, startDestination = Library, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
             composable<Catalog> {
                 val vm = viewModel { CatalogViewModel(catalog) }
-                CatalogScreen(vm) { nav.navigate(Detail(it)) }
+                CatalogScreen(vm, { nav.navigate(ExternalSearch) }) { nav.navigate(Detail(it)) }
+            }
+            composable<ExternalSearch> {
+                val vm = viewModel { ExternalCatalogViewModel(catalog) }
+                ExternalCatalogScreen(vm, { nav.popBackStack() }, { nav.navigate(Detail(it)) })
             }
             composable<Library> {
                 val vm = viewModel { LibraryViewModel(library, catalog) }
-                LibraryScreen(vm, revision, { nav.navigate(Editor(it)) }, { top(Catalog) })
+                val quick = viewModel { QuickProgressViewModel(library) }
+                LibraryScreen(vm, quick, revision, { nav.navigate(Editor(it)) }, { nav.navigate(Detail(it)) }, { top(Catalog) })
             }
             composable<Detail> { entry ->
                 val route = entry.toRoute<Detail>()
                 val vm = viewModel { MediaDetailViewModel(route.mediaId, catalog, library) }
-                MediaDetailScreen(vm, revision, { nav.popBackStack() }, { nav.navigate(Editor(it)) })
+                val favorite = viewModel { FavoriteViewModel(route.mediaId, library) }
+                MediaDetailScreen(vm, favorite, revision, { nav.popBackStack() }, { nav.navigate(Editor(it)) })
             }
             composable<Editor> { entry ->
                 val route = entry.toRoute<Editor>()
@@ -210,7 +222,7 @@ private fun AuthorizedNavigation(
             }
             composable<Profile> {
                 val vm = viewModel { ProfileViewModel(container.session) }
-                ProfileScreen(vm, user, container.session.state.value.address.origin, {
+                ProfileScreen(vm, user, {
                     nav.navigate(Connection)
                 }) { container.scope.launch { container.session.signOut() } }
             }

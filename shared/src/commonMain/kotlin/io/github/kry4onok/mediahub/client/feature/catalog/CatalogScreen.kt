@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.kry4onok.mediahub.client.ui.components.AfterHoursHero
 import io.github.kry4onok.mediahub.client.ui.components.ChoiceChips
 import io.github.kry4onok.mediahub.client.ui.components.FormField
 import io.github.kry4onok.mediahub.client.ui.components.Heading
@@ -22,6 +23,7 @@ import io.github.kry4onok.mediahub.client.ui.components.ScreenFrame
 @Composable
 fun CatalogScreen(
     vm: CatalogViewModel,
+    external: () -> Unit,
     open: (String) -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -30,7 +32,8 @@ fun CatalogScreen(
         TextButton(onClick = vm::reload, enabled = !state.loading && !state.loadingMore) { Text("Обновить") }
     }) { modifier ->
         LazyColumn(modifier, contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item { Heading("Найдите свою историю", "Фильмы, сериалы и аниме — с вашим прогрессом и оценками") }
+            item { AfterHoursHero("Найдите свою историю", "Фильмы, сериалы и аниме — ваш следующий вечер начинается здесь") }
+            item { TextButton(onClick = external) { Text("Открыть AniList / TMDB") } }
             item { FormField(state.query, vm::search, "Поиск по названию") }
             item {
                 ChoiceChips(

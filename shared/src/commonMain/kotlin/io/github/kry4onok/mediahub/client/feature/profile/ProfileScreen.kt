@@ -9,9 +9,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kry4onok.mediahub.client.core.network.UserDto
+import io.github.kry4onok.mediahub.client.ui.components.AfterHoursHero
 import io.github.kry4onok.mediahub.client.ui.components.Confirm
 import io.github.kry4onok.mediahub.client.ui.components.FormField
-import io.github.kry4onok.mediahub.client.ui.components.Heading
 import io.github.kry4onok.mediahub.client.ui.components.Notice
 import io.github.kry4onok.mediahub.client.ui.components.Page
 import io.github.kry4onok.mediahub.client.ui.components.ProgressButton
@@ -20,14 +20,13 @@ import io.github.kry4onok.mediahub.client.ui.components.ProgressButton
 fun ProfileScreen(
     vm: ProfileViewModel,
     user: UserDto,
-    origin: String,
     settings: () -> Unit,
     logout: () -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     var confirmLogout by remember { mutableStateOf(false) }
     Page("Профиль") {
-        Heading("Личное пространство", user.email)
+        AfterHoursHero("Твои истории.\nТвои правила.", user.email)
         FormField(state.name, vm::name, "Имя", state.nameError, enabled = !state.pending)
         state.error?.let { Notice(it, error = true) }
         state.message?.let { Notice(it) }

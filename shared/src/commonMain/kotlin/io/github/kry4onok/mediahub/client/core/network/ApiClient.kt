@@ -11,6 +11,7 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -162,6 +163,63 @@ class ApiClient(
     suspend fun deleteEntry(id: String): Unit =
         execute {
             http.delete(endpoint("library", "items", id)) { authorize() }.checked()
+        }
+
+    suspend fun favorites(offset: Int = 0): List<FavoriteDto> =
+        execute {
+            http
+                .get(endpoint("library", "favorites")) {
+                    authorize()
+                    url {
+                        parameters.append("limit", "20")
+                        parameters.append("offset", offset.toString())
+                    }
+                }.checked()
+                .body()
+        }
+
+    suspend fun favorite(mediaId: String): FavoriteDto =
+        execute {
+            http.get(endpoint("library", "favorites", mediaId)) { authorize() }.checked().body()
+        }
+
+    suspend fun setFavorite(
+        mediaId: String,
+        selected: Boolean,
+    ): Unit =
+        execute {
+            if (selected) {
+                http.put(endpoint("library", "favorites", mediaId)) { authorize() }.checked()
+            } else {
+                http.delete(endpoint("library", "favorites", mediaId)) { authorize() }.checked()
+            }
+        }
+
+    suspend fun externalSearch(
+        provider: String,
+        query: String,
+        type: String,
+    ): List<ExternalMediaDto> =
+        execute {
+            http
+                .get(endpoint("catalog", "external", provider)) {
+                    authorize()
+                    url {
+                        parameters.append("query", query)
+                        parameters.append("type", type)
+                    }
+                }.checked()
+                .body()
+        }
+
+    suspend fun importExternal(item: ExternalMediaDto): MediaDto =
+        execute {
+            http
+                .post(endpoint("catalog", "external", item.provider, item.externalId, "import")) {
+                    authorize()
+                    url { parameters.append("type", item.type) }
+                }.checked()
+                .body()
         }
 
     override fun close() {

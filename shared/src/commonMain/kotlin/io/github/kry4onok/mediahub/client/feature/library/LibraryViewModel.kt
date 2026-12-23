@@ -23,7 +23,16 @@ data class LibraryRow(
     val error: String? = null,
 )
 
+data class FavoriteRow(
+    val mediaId: String,
+    val media: MediaDto? = null,
+    val error: String? = null,
+)
+
 data class LibraryState(
+    val favoritesOnly: Boolean = false,
+    val favorites: List<FavoriteRow> = emptyList(),
+    val type: String? = null,
     val status: String? = null,
     val minimumRating: Int? = null,
     val rows: List<LibraryRow> = emptyList(),
@@ -44,6 +53,20 @@ class LibraryViewModel(
     private var request: Job? = null
     private var generation = 0L
     private var offset = 0
+
+    fun favoritesOnly(value: Boolean) {
+        mutable.update { it.copy(favoritesOnly = value, status = null, minimumRating = null) }
+        reload()
+    }
+
+    fun type(value: String?) {
+        mutable.update { it.copy(type = value) }
+    }
+
+    fun reset() {
+        mutable.update { it.copy(status = null, minimumRating = null, type = null, favoritesOnly = false) }
+        reload()
+    }
 
     fun filter(status: String?) {
         mutable.update { it.copy(status = status) }
@@ -77,12 +100,41 @@ class LibraryViewModel(
                 loadingMore = more,
                 error = null,
                 rows = if (more) it.rows else emptyList(),
+                favorites = if (more) it.favorites else emptyList(),
                 hasMore = more && it.hasMore,
             )
         }
         request =
             work.launch {
                 try {
+                    if (state.value.favoritesOnly) {
+                        val page = library.favorites(offset)
+                        val rows =
+                            coroutineScope {
+                                page
+                                    .map { favorite ->
+                                        async {
+                                            try {
+                                                FavoriteRow(favorite.mediaId, catalog.media(favorite.mediaId))
+                                            } catch (cancelled: CancellationException) {
+                                                throw cancelled
+                                            } catch (failure: Exception) {
+                                                FavoriteRow(favorite.mediaId, error = failure.safeMessage())
+                                            }
+                                        }
+                                    }.awaitAll()
+                            }
+                        if (current == generation) {
+                            offset += page.size
+                            mutable.update {
+                                it.copy(
+                                    favorites = (if (more) it.favorites + rows else rows).distinctBy { it.mediaId },
+                                    hasMore = page.size == 20,
+                                )
+                            }
+                        }
+                        return@launch
+                    }
                     val page = library.list(status, offset, minimumRating)
                     val rows =
                         coroutineScope {

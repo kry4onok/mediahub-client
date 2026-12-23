@@ -18,6 +18,18 @@ class LibraryRepository(
         changes.update { it + 1 }
     }
 
+    suspend fun favorites(offset: Int = 0) = session.request(lease) { favorites(offset) }
+
+    suspend fun favorite(id: String) = session.request(lease) { favorite(id) }
+
+    suspend fun setFavorite(
+        id: String,
+        selected: Boolean,
+    ) {
+        session.request(lease) { setFavorite(id, selected) }
+        changed()
+    }
+
     suspend fun list(
         status: String?,
         offset: Int,
