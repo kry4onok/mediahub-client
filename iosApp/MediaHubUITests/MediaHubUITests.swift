@@ -30,15 +30,83 @@ final class MediaHubUITests: XCTestCase {
         start.press(forDuration: 0.05, thenDragTo: end)
     }
 
+    private func safelyVisible(_ app: XCUIApplication, _ element: XCUIElement) -> Bool {
+        guard element.exists && element.isHittable else { return false }
+        let keyboard = app.keyboards.firstMatch
+        let bottom = keyboard.exists ? min(app.frame.maxY - 48, keyboard.frame.minY - 96) : app.frame.maxY - 48
+        return element.frame.midY >= app.frame.minY + 62 && element.frame.midY < bottom && element.frame.midX > app.frame.minX + 8 && element.frame.midX < app.frame.maxX - 8
+    }
+
     private func tap(_ app: XCUIApplication, _ label: String) {
         for attempt in 0..<16 {
             let button = app.buttons[label].firstMatch
-            if button.exists && button.isHittable { button.tap(); return }
+            if safelyVisible(app, button) && button.isEnabled {
+                let settledFrame = button.frame
+                Thread.sleep(forTimeInterval: 0.4)
+                if safelyVisible(app, button) && button.isEnabled && button.frame == settledFrame {
+                    button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                    return
+                }
+                continue
+            }
+            if button.exists && !button.isEnabled {
+                _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: button)], timeout: 5)
+                continue
+            }
             let text = app.staticTexts[label].firstMatch
-            if text.exists && text.isHittable { text.tap(); return }
-            if attempt < 8 { scrollUp(app) } else { scrollDown(app) }
+            if safelyVisible(app, text) { text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); return }
+            if button.exists && !button.frame.isEmpty {
+                if button.frame.midY < app.frame.minY + 62 { scrollDown(app) } else { scrollUp(app) }
+            } else if attempt < 8 { scrollUp(app) } else { scrollDown(app) }
         }
+        print("MEDIAHUB_FAILURE_AX\n\(app.debugDescription)")
         XCTFail("Action is unreachable: \(label)")
+    }
+
+    private func selectChip(_ app: XCUIApplication, _ label: String, options: [String]) {
+        var row: XCUIElement?
+        for attempt in 0..<16 {
+            row = options.map { app.buttons[$0].firstMatch }.first { safelyVisible(app, $0) }
+            if row != nil { break }
+            if let offscreen = options.map({ app.buttons[$0].firstMatch }).first(where: { $0.exists && !$0.frame.isEmpty }) {
+                if offscreen.frame.midY < app.frame.minY + 62 { scrollDown(app) } else { scrollUp(app) }
+            } else if attempt < 8 { scrollUp(app) } else { scrollDown(app) }
+        }
+        XCTAssertNotNil(row, "Chip row is unreachable: \(label)")
+        for attempt in 0..<8 {
+            if safelyVisible(app, app.buttons[label].firstMatch) {
+                tap(app, label)
+                let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: app.buttons[label].firstMatch)
+                if XCTWaiter.wait(for: [selected], timeout: 2) != .completed {
+                    // A missed navigation/filter gesture is safe to repeat; writes are never replayed here.
+                    tap(app, label)
+                }
+                XCTAssertTrue(app.buttons[label].firstMatch.isSelected, "Chip selection did not change: \(label)")
+                return
+            }
+            let y = row!.frame.midY / app.frame.height
+            let start: CGFloat = attempt < 4 ? 0.85 : 0.15
+            app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: y))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 1 - start, dy: y)))
+        }
+        tap(app, label)
+    }
+
+    private func selectMinimumRating(_ app: XCUIApplication, _ value: Int) {
+        let first = app.buttons["Любая"].firstMatch
+        for _ in 0..<10 {
+            if first.exists && first.isHittable { break }
+            scrollUp(app)
+        }
+        XCTAssertTrue(first.exists && first.isHittable, "Rating filter row is unreachable")
+        let rowY = first.frame.midY / app.frame.height
+        for _ in 0..<4 {
+            let target = app.buttons["\(value)+"].firstMatch
+            if target.exists && target.isHittable { break }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: rowY))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: rowY)))
+        }
+        tap(app, "\(value)+")
     }
 
     private func field(_ app: XCUIApplication, _ label: String) -> XCUIElement {
@@ -49,25 +117,47 @@ final class MediaHubUITests: XCTestCase {
         // Compose exposes its editable semantics as TextView on iOS (observed in AX probe).
         let field = field(app, label)
         for attempt in 0..<16 {
-            if field.waitForExistence(timeout: 1) && field.isHittable { break }
-            if attempt < 8 { scrollUp(app) } else { scrollDown(app) }
+            if field.waitForExistence(timeout: 1) && safelyVisible(app, field) { break }
+            if field.exists && !field.frame.isEmpty {
+                if field.frame.midY < app.frame.minY + 62 { scrollDown(app) } else { scrollUp(app) }
+            } else if attempt < 8 { scrollUp(app) } else { scrollDown(app) }
         }
-        XCTAssertTrue(field.exists && field.isHittable, "Missing or unreachable field: \(label)")
+        XCTAssertTrue(safelyVisible(app, field), "Missing or unreachable field: \(label)")
+        for attempt in 0..<3 {
+            if attempt == 0 { field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            else { field.tap() }
+            if app.keyboards.firstMatch.waitForExistence(timeout: 2) { break }
+        }
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "Keyboard did not open: \(label)")
+        // IME changes the viewport. Place the caret only after the focused field settles above it.
+        Thread.sleep(forTimeInterval: 0.35)
+        for _ in 0..<4 {
+            if safelyVisible(app, field) { break }
+            if field.frame.midY < app.frame.minY + 62 { scrollDown(app) } else { scrollUp(app) }
+        }
+        XCTAssertTrue(safelyVisible(app, field))
         let previous = field.value as? String ?? ""
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.90, dy: 0.50)).tap()
-        // A newly launched Compose host can expose AX before the first focus event arrives.
-        // Verify the real keyboard before typing instead of sending text to an unfocused field.
-        if !app.keyboards.firstMatch.waitForExistence(timeout: 3) {
-            field.tap()
-            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Keyboard did not open: \(label)")
-        }
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count) + value)
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        Thread.sleep(forTimeInterval: 0.35)
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count) + value)
+        let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [entered], timeout: 3), .completed, "Native input did not settle: \(label)")
+        XCTAssertEqual(field.value as? String, value, "Native input differs from the requested value: \(label)")
     }
 
     private func waitText(_ app: XCUIApplication, _ value: String, timeout: TimeInterval = 20) {
         let exists = app.staticTexts[value].firstMatch.waitForExistence(timeout: timeout)
         if !exists { print("MEDIAHUB_FAILURE_AX\n\(app.debugDescription)") }
         XCTAssertTrue(exists, "Missing text: \(value)")
+    }
+
+    private func revealText(_ app: XCUIApplication, _ value: String) {
+        let text = app.staticTexts[value].firstMatch
+        for _ in 0..<12 {
+            if text.waitForExistence(timeout: 1) && text.isHittable { return }
+            scrollUp(app)
+        }
+        XCTAssertTrue(text.exists && text.isHittable, "Text cannot be revealed by scrolling: \(value)")
     }
 
     private func openCowboy(_ app: XCUIApplication) {
@@ -175,6 +265,7 @@ final class MediaHubUITests: XCTestCase {
         XCTAssertEqual(api("GET", favoritePath, token: token)["favorite"] as? Bool, true)
         tap(app, "Добавить в медиатеку")
         tap(app, "Изменить прогресс и оценку")
+        waitText(app, "Ваш прогресс и личная оценка")
         fill(app, "Просмотрено частей", "3")
         fill(app, "Ваша оценка", "8")
         tap(app, "Сохранить изменения")
@@ -191,10 +282,10 @@ final class MediaHubUITests: XCTestCase {
         tap(app, "Фильтры")
         tap(app, "Аниме")
         tap(app, "Смотрю")
-        tap(app, "9+")
+        selectMinimumRating(app, 9)
         waitText(app, "Здесь пока пусто")
         tap(app, "Сбросить фильтры")
-        waitText(app, "Ваша оценка: 8")
+        revealText(app, "Ваша оценка: 8")
         tap(app, "♥ Избранное")
         let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Cowboy Bebop")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 20))
@@ -235,6 +326,96 @@ final class MediaHubUITests: XCTestCase {
         waitText(app, "Рады видеть вас")
     }
 
+    func testAllTypesStatusesAndMovieCompletion() throws {
+        _ = api("POST", "/api/v1/identity/register", ["email": email, "password": password, "displayName": "Reader iOS"], statuses: [201, 409])
+        let token = api("POST", "/api/v1/identity/login", ["email": email, "password": password])["accessToken"] as! String
+        let cowboy = (apiValue("GET", "/api/v1/catalog/items?query=Cowboy") as! [[String: Any]]).first { ($0["title"] as? String)?.contains("Cowboy Bebop") == true }!["id"] as! String
+        let movie = (apiValue("GET", "/api/v1/catalog/items?query=Interstellar") as! [[String: Any]]).first { ($0["title"] as? String)?.contains("Interstellar") == true }!["id"] as! String
+        func cleanup() {
+            for id in [cowboy, movie] {
+                let entry = api("GET", "/api/v1/library/items/by-media/" + id, token: token, statuses: [200, 404])
+                if let entryID = entry["id"] as? String { _ = api("DELETE", "/api/v1/library/items/" + entryID, token: token, statuses: [204]) }
+            }
+        }
+        cleanup()
+        defer { cleanup() }
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        launchAnonymous(app)
+        openConnection(app)
+        useServer(app, "http://localhost:8080")
+        login(app)
+        let types = ["Всё", "Фильмы", "Сериалы", "Аниме"]
+        for (query, type) in [("Interstellar", "Фильмы"), ("Chernobyl", "Сериалы"), ("Cowboy", "Аниме")] {
+            fill(app, "Поиск по названию", query)
+            app.typeText("\n")
+            selectChip(app, type, options: types)
+            let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", query)).firstMatch
+            for _ in 0..<8 {
+                if card.exists && safelyVisible(app, card) { break }
+                scrollUp(app)
+            }
+            XCTAssertTrue(card.exists && safelyVisible(app, card), "Type search failed: \(type)")
+        }
+        openCowboy(app)
+        tap(app, "Добавить в медиатеку")
+        tap(app, "Изменить прогресс и оценку")
+        waitText(app, "Ваш прогресс и личная оценка")
+        let statuses = ["В планах", "Смотрю", "На паузе", "Завершено", "Брошено"]
+        for (label, code) in [("Смотрю", "IN_PROGRESS"), ("На паузе", "ON_HOLD"), ("Брошено", "DROPPED"), ("Завершено", "COMPLETED"), ("В планах", "PLANNED")] {
+            selectChip(app, label, options: statuses)
+            tap(app, "Сохранить изменения")
+            waitText(app, "Изменения сохранены")
+            XCTAssertEqual(api("GET", "/api/v1/library/items/by-media/" + cowboy, token: token)["status"] as? String, code)
+        }
+        tap(app, "Назад")
+        tap(app, "Назад")
+        fill(app, "Поиск по названию", "Interstellar")
+        app.typeText("\n")
+        selectChip(app, "Фильмы", options: types)
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Interstellar")).firstMatch
+        for _ in 0..<8 { if card.exists && safelyVisible(app, card) { break }; scrollUp(app) }
+        if !(card.exists && safelyVisible(app, card)) { print("MEDIAHUB_MOVIE_TARGET\n\(app.debugDescription)") }
+        XCTAssertTrue(card.exists && safelyVisible(app, card))
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        tap(app, "Добавить в медиатеку")
+        XCTAssertTrue(app.buttons["Изменить прогресс и оценку"].waitForExistence(timeout: 20))
+        tap(app, "Назад")
+        tap(app, "Коллекция")
+        tap(app, "Завершить фильм")
+        revealText(app, "Завершено · 1 из 1")
+        XCTAssertEqual(api("GET", "/api/v1/library/items/by-media/" + movie, token: token)["progress"] as? Int, 1)
+        tap(app, "Фильтры")
+        let filterStatuses = ["Все статусы"] + statuses
+        for label in ["В планах", "Смотрю", "На паузе", "Брошено", "Завершено"] {
+            selectChip(app, label, options: filterStatuses)
+            if label == "В планах" { revealText(app, "В планах · 0 из 26") }
+            else if label == "Завершено" { revealText(app, "Завершено · 1 из 1") }
+            else { revealText(app, "Здесь пока пусто") }
+        }
+        tap(app, "Сбросить фильтры")
+        screenshot(app, "after-hours-ios-06-all-filters")
+        tap(app, "Профиль")
+        tap(app, "Выйти из аккаунта")
+        tap(app, "Выйти")
+        waitText(app, "Рады видеть вас")
+    }
+
+    func testSearchKeyboardReopensAfterDone() throws {
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        launchAnonymous(app)
+        openConnection(app)
+        useServer(app, "http://localhost:8080")
+        login(app)
+        fill(app, "Поиск по названию", "Cowboy")
+        app.typeText("\n")
+        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.keyboards.firstMatch)
+        XCTAssertEqual(XCTWaiter.wait(for: [hidden], timeout: 3), .completed)
+        screenshot(app, "after-hours-ios-search-done")
+        fill(app, "Поиск по названию", "Interstellar")
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
+        XCTAssertEqual(field(app, "Поиск по названию").value as? String, "Interstellar")
+    }
+
     func testRealBackendJourney() throws {
         let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
         app.launch()
@@ -270,10 +451,10 @@ final class MediaHubUITests: XCTestCase {
         fill(app, "Пароль", password)
         let create = app.buttons["Создать аккаунт"].firstMatch
         for _ in 0..<8 {
-            if create.exists && create.isHittable { break }
+            if safelyVisible(app, create) { break }
             scrollUp(app)
         }
-        XCTAssertTrue(create.exists && create.isHittable)
+        XCTAssertTrue(safelyVisible(app, create))
         screenshot(app, "ios-20-large-text-keyboard")
     }
 
@@ -292,7 +473,7 @@ final class MediaHubUITests: XCTestCase {
         fill(app, "Пароль", password)
         let create = app.buttons["Создать аккаунт"].firstMatch
         for _ in 0..<8 {
-            if create.exists && create.isHittable { break }
+            if safelyVisible(app, create) { break }
             scrollUp(app)
         }
         screenshot(app, "ios-21-focused-form-safe-area")
@@ -570,7 +751,7 @@ final class MediaHubUITests: XCTestCase {
         tap(app, "Назад")
         tap(app, "Коллекция")
         waitText(app, "Твоя следующая\nлюбимая серия.")
-        waitText(app, "Ваша оценка: 8")
+        revealText(app, "Ваша оценка: 8")
         screenshot(app, "ios-07-library")
         let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Cowboy Bebop")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 20))
@@ -586,7 +767,7 @@ final class MediaHubUITests: XCTestCase {
         tap(app, "Отмена")
         tap(app, "Назад")
         tap(app, "Сохранить и выйти")
-        waitText(app, "Ваша оценка: 6")
+        revealText(app, "Ваша оценка: 6")
         card.tap()
         tap(app, "Удалить из медиатеки")
         waitText(app, "Удалить запись?")

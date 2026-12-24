@@ -2,6 +2,7 @@ package io.github.kry4onok.mediahub.client.feature.catalog
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
@@ -31,7 +32,7 @@ fun CatalogScreen(
     ScreenFrame("Каталог", actions = {
         TextButton(onClick = vm::reload, enabled = !state.loading && !state.loadingMore) { Text("Обновить") }
     }) { modifier ->
-        LazyColumn(modifier, contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        LazyColumn(modifier.imePadding(), contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item { AfterHoursHero("Найдите свою историю", "Фильмы, сериалы и аниме — ваш следующий вечер начинается здесь") }
             item { TextButton(onClick = external) { Text("Открыть AniList / TMDB") } }
             item { FormField(state.query, vm::search, "Поиск по названию") }
