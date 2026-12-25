@@ -107,9 +107,9 @@ def main():
         ui.tap('Открыть импортированную историю')
         ui.wait('Cowboy Bebop', contains=True)
         ui.tap('Назад'); ui.tap('Назад'); ui.tap('Профиль')
-        ui.fill('Имя', 'Artem')
+        ui.fill('Имя', 'Artem K.')
         ui.tap('Сохранить имя'); ui.wait('Имя сохранено')
-        assert api('GET', '/api/v1/identity/me', token=token)['displayName'] == 'Artem'
+        assert api('GET', '/api/v1/identity/me', token=token)['displayName'] == 'Artem K.'
         ui.screenshot('07-profile')
         ui.tap('Выйти из аккаунта'); ui.tap('Отмена')
         ui.tap('Выйти из аккаунта'); ui.tap('Выйти')
