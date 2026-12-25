@@ -1,0 +1,134 @@
+{
+  "timestamp": "2026-12-25T20:33:11.358736+00:00",
+  "server": {
+    "test": {
+      "tests": 68,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "integrationTest": {
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "systemTest": {
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "client": {
+    "testAndroidHostTest": {
+      "tests": 53,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "iosSimulatorArm64Test": {
+      "tests": 53,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "keystore": {
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "android_ui": {
+    "core-02": {
+      "status": "passed",
+      "log": "mediahub-exam-android-core-02.log"
+    },
+    "extended": {
+      "status": "passed",
+      "log": "mediahub-exam-android-extended.log"
+    },
+    "recovery": {
+      "status": "passed",
+      "log": "mediahub-exam-android-recovery.log"
+    },
+    "accessibility": {
+      "status": "passed",
+      "log": "mediahub-exam-android-accessibility.log"
+    },
+    "metadata": {
+      "status": "passed",
+      "log": "mediahub-exam-android-metadata.log"
+    },
+    "quick": {
+      "status": "passed",
+      "log": "mediahub-exam-android-quick.log"
+    },
+    "presentation": {
+      "status": "passed",
+      "log": "mediahub-exam-android-presentation.log"
+    }
+  },
+  "fault_proxy_tests": 5,
+  "ios_ui": {
+    "execution": "Separate targeted native runs; failed setup attempts are excluded",
+    "cases": {
+      "testAfterHoursFavoritesQuickProgressAndExternalCatalog": {
+        "seconds": 237.485,
+        "log": "mediahub-exam-ios-focused.log"
+      },
+      "testAllTypesStatusesAndMovieCompletion": {
+        "seconds": 217.745,
+        "log": "mediahub-final-ios-suite-01.log"
+      },
+      "testEditorConflictWithRealApi": {
+        "seconds": 145.013,
+        "log": "mediahub-final-ios-suite-01.log"
+      },
+      "testFocusedFormKeepsToolbarInsideSafeArea": {
+        "seconds": 35.186,
+        "log": "mediahub-final-ios-suite-01.log"
+      },
+      "testRealBackendJourney": {
+        "seconds": 378.664,
+        "log": "mediahub-final-ios-suite-01.log"
+      },
+      "testSearchKeyboardReopensAfterDone": {
+        "seconds": 68.626,
+        "log": "mediahub-final-ios-suite-01.log"
+      },
+      "testUnknownRegistrationCanBeExplicitlyRetriedAfterRejectedLogin": {
+        "seconds": 95.811,
+        "log": "mediahub-final-ios-suite-01.log"
+      },
+      "testSecurePasswordAccessibilityAndRapidLogin": {
+        "seconds": 129.957,
+        "log": "mediahub-final-ios-secure-green-02.log"
+      },
+      "testLibraryMetadataFailurePreservesPersonalProgress": {
+        "seconds": 104.951,
+        "log": "mediahub-exam-ios-focused.log"
+      },
+      "testQuickProgressBlocksEditorUntilExactReconciliation": {
+        "seconds": 132.444,
+        "log": "mediahub-exam-ios-focused.log"
+      },
+      "testLargeTextFormAccess": {
+        "seconds": 36.48,
+        "log": "mediahub-exam-ios-large.log"
+      },
+      "testExamPresentationWithPersistedCollection": {
+        "seconds": 76.47,
+        "log": "mediahub-exam-ios-presentation.log"
+      }
+    },
+    "client_source_commit": "c2d8eac",
+    "final_render": "Darkened cover rebuilt and verified in testExamPresentationWithPersistedCollection; profile hero has no email"
+  },
+  "artifact": {
+    "apk_sha256": "fdc201cff26e9cddbd063c4d8813d5509ee87eaa3ed8fade87b42d5885a2e637",
+    "application_source_commit": "c2d8eac",
+    "android_driver_commit": "134ec29"
+  }
+}

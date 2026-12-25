@@ -1,0 +1,37 @@
+{
+  "timestamp": "2026-12-25T20:33:11.560398+00:00",
+  "before": {
+    "dlq": [
+      "library.entry-changed.v1.dlq:0:0"
+    ],
+    "consumer": [
+      "GROUP              TOPIC                    PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID                                                        HOST            CLIENT-ID",
+      "catalog-ratings-v1 library.entry-changed.v1 0          67              67              0               consumer-catalog-ratings-v1-1-2eb0fd06-1905-470d-863f-de817f6c90b3 /172.28.0.5     consumer-catalog-ratings-v1-1",
+      "catalog-ratings-v1 library.entry-changed.v1 1          58              58              0               consumer-catalog-ratings-v1-1-2eb0fd06-1905-470d-863f-de817f6c90b3 /172.28.0.5     consumer-catalog-ratings-v1-1",
+      "catalog-ratings-v1 library.entry-changed.v1 2          62              62              0               consumer-catalog-ratings-v1-1-2eb0fd06-1905-470d-863f-de817f6c90b3 /172.28.0.5     consumer-catalog-ratings-v1-1"
+    ],
+    "outbox_pending": 0
+  },
+  "live_anilist": {
+    "id": "bc14194e-a90c-4468-8e1a-fe5580393d2f",
+    "externalId": "154587",
+    "title": "Frieren: Beyond Journey’s End",
+    "totalUnits": 28
+  },
+  "live_tmdb": "BLOCKED: TMDB_ACCESS_TOKEN is absent; explicit 503 verified",
+  "after": {
+    "dlq": [
+      "library.entry-changed.v1.dlq:0:0"
+    ],
+    "consumer": [
+      "GROUP              TOPIC                    PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID                                                        HOST            CLIENT-ID",
+      "catalog-ratings-v1 library.entry-changed.v1 0          67              67              0               consumer-catalog-ratings-v1-1-2eb0fd06-1905-470d-863f-de817f6c90b3 /172.28.0.5     consumer-catalog-ratings-v1-1",
+      "catalog-ratings-v1 library.entry-changed.v1 1          58              58              0               consumer-catalog-ratings-v1-1-2eb0fd06-1905-470d-863f-de817f6c90b3 /172.28.0.5     consumer-catalog-ratings-v1-1",
+      "catalog-ratings-v1 library.entry-changed.v1 2          65              65              0               consumer-catalog-ratings-v1-1-2eb0fd06-1905-470d-863f-de817f6c90b3 /172.28.0.5     consumer-catalog-ratings-v1-1"
+    ],
+    "outbox_pending": 0
+  },
+  "rest_favorites": "passed",
+  "kafka_rating_and_delete": "passed",
+  "dlq_delta": 0
+}

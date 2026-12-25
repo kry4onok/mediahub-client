@@ -1,0 +1,36 @@
+{
+  "timestamp": "2026-12-25T20:30:14.073649+00:00",
+  "baseline_timestamp": "2026-12-25T13:26:01.073773+00:00",
+  "baseline": {
+    "dlq": [
+      "library.entry-changed.v1.dlq:0:0"
+    ],
+    "consumer": [
+      "GROUP              TOPIC                    PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID                                                        HOST            CLIENT-ID",
+      "catalog-ratings-v1 library.entry-changed.v1 0          36              36              0               consumer-catalog-ratings-v1-1-9f0f5e29-9b4a-4195-b3d2-1402249c2779 /172.28.0.5     consumer-catalog-ratings-v1-1",
+      "catalog-ratings-v1 library.entry-changed.v1 1          19              19              0               consumer-catalog-ratings-v1-1-9f0f5e29-9b4a-4195-b3d2-1402249c2779 /172.28.0.5     consumer-catalog-ratings-v1-1",
+      "catalog-ratings-v1 library.entry-changed.v1 2          50              50              0               consumer-catalog-ratings-v1-1-9f0f5e29-9b4a-4195-b3d2-1402249c2779 /172.28.0.5     consumer-catalog-ratings-v1-1"
+    ],
+    "outbox_pending": 0
+  },
+  "final": {
+    "dlq": [
+      "library.entry-changed.v1.dlq:0:0"
+    ],
+    "consumer": [
+      "GROUP              TOPIC                    PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID                                                        HOST            CLIENT-ID",
+      "catalog-ratings-v1 library.entry-changed.v1 0          67              67              0               consumer-catalog-ratings-v1-1-9f0f5e29-9b4a-4195-b3d2-1402249c2779 /172.28.0.5     consumer-catalog-ratings-v1-1",
+      "catalog-ratings-v1 library.entry-changed.v1 1          58              58              0               consumer-catalog-ratings-v1-1-9f0f5e29-9b4a-4195-b3d2-1402249c2779 /172.28.0.5     consumer-catalog-ratings-v1-1",
+      "catalog-ratings-v1 library.entry-changed.v1 2          62              62              0               consumer-catalog-ratings-v1-1-9f0f5e29-9b4a-4195-b3d2-1402249c2779 /172.28.0.5     consumer-catalog-ratings-v1-1"
+    ],
+    "outbox_pending": 0
+  },
+  "dlq_delta": 0,
+  "consumer_lag": [
+    0,
+    0,
+    0
+  ],
+  "android_ui_cases": 7,
+  "ios_ui_cases": 12
+}

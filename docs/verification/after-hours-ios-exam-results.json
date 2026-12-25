@@ -1,0 +1,55 @@
+{
+  "execution": "Separate targeted native runs; failed setup attempts are excluded",
+  "cases": {
+    "testAfterHoursFavoritesQuickProgressAndExternalCatalog": {
+      "seconds": 237.485,
+      "log": "mediahub-exam-ios-focused.log"
+    },
+    "testAllTypesStatusesAndMovieCompletion": {
+      "seconds": 217.745,
+      "log": "mediahub-final-ios-suite-01.log"
+    },
+    "testEditorConflictWithRealApi": {
+      "seconds": 145.013,
+      "log": "mediahub-final-ios-suite-01.log"
+    },
+    "testFocusedFormKeepsToolbarInsideSafeArea": {
+      "seconds": 35.186,
+      "log": "mediahub-final-ios-suite-01.log"
+    },
+    "testRealBackendJourney": {
+      "seconds": 378.664,
+      "log": "mediahub-final-ios-suite-01.log"
+    },
+    "testSearchKeyboardReopensAfterDone": {
+      "seconds": 68.626,
+      "log": "mediahub-final-ios-suite-01.log"
+    },
+    "testUnknownRegistrationCanBeExplicitlyRetriedAfterRejectedLogin": {
+      "seconds": 95.811,
+      "log": "mediahub-final-ios-suite-01.log"
+    },
+    "testSecurePasswordAccessibilityAndRapidLogin": {
+      "seconds": 129.957,
+      "log": "mediahub-final-ios-secure-green-02.log"
+    },
+    "testLibraryMetadataFailurePreservesPersonalProgress": {
+      "seconds": 104.951,
+      "log": "mediahub-exam-ios-focused.log"
+    },
+    "testQuickProgressBlocksEditorUntilExactReconciliation": {
+      "seconds": 132.444,
+      "log": "mediahub-exam-ios-focused.log"
+    },
+    "testLargeTextFormAccess": {
+      "seconds": 36.48,
+      "log": "mediahub-exam-ios-large.log"
+    },
+    "testExamPresentationWithPersistedCollection": {
+      "seconds": 76.47,
+      "log": "mediahub-exam-ios-presentation.log"
+    }
+  },
+  "client_source_commit": "c2d8eac",
+  "final_render": "Darkened cover rebuilt and verified in testExamPresentationWithPersistedCollection; profile hero has no email"
+}

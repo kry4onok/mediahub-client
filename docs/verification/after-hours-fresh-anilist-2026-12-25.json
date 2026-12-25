@@ -1,0 +1,13 @@
+{
+  "timestamp": "2026-12-25T13:33:05.543671+00:00",
+  "provider": "ANILIST",
+  "search": "Violet Evergarden",
+  "freshBeforeImport": true,
+  "providerDetailFetchedAndPersisted": true,
+  "repeatedImportSameId": true,
+  "id": "6f7bd969-5979-49c4-bf4c-6643afddf629",
+  "externalId": "21827",
+  "title": "Violet Evergarden",
+  "totalUnits": 13,
+  "persistedCreatedAt": "2026-12-25T13:33:05.483794Z"
+}
