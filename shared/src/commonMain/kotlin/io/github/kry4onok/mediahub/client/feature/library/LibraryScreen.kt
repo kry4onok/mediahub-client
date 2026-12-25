@@ -32,6 +32,7 @@ fun LibraryScreen(
     vm: LibraryViewModel,
     quick: QuickProgressViewModel,
     revision: Long,
+    blockedEntries: Set<String>,
     edit: (String) -> Unit,
     detail: (String) -> Unit,
     catalog: () -> Unit,
@@ -40,8 +41,8 @@ fun LibraryScreen(
     val action by quick.state.collectAsStateWithLifecycle()
     var filters by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(vm, revision) { vm.reload() }
-    val rows = state.rows.filter { state.type == null || it.media?.type == state.type }
-    val favorites = state.favorites.filter { state.type == null || it.media?.type == state.type }
+    val rows = state.rows
+    val favorites = state.favorites
     val continuing = rows.firstOrNull { it.entry.status == "IN_PROGRESS" && it.media != null && it.entry.progress < it.media.totalUnits }
     ScreenFrame("MediaHub", actions = {
         TextButton(onClick = vm::reload, enabled = !state.loading && !state.loadingMore) { Text("Обновить") }
@@ -117,7 +118,7 @@ fun LibraryScreen(
             }
             if (state.loading) item { Loading("Загружаем коллекцию…") }
             state.error?.let { item { Notice(it, true, "Повторить", vm::reload) } }
-            if (!state.loading && state.error == null && rows.isEmpty() && favorites.isEmpty()) {
+            if (!state.loading && state.error == null && !state.hasMore && rows.isEmpty() && favorites.isEmpty()) {
                 item {
                     Heading("Здесь пока пусто", "Найдите историю в каталоге или измените фильтры")
                     TextButton(onClick = catalog) { Text("Открыть каталог") }
@@ -127,12 +128,16 @@ fun LibraryScreen(
                 if (state.favoritesOnly) {
                     items(favorites, key = { it.mediaId }) { row ->
                         row.media?.let { MediaCard(it, { detail(row.mediaId) }) { Text("♥ В избранном") } }
-                            ?: Notice(row.error.orEmpty(), true, "Открыть произведение", { detail(row.mediaId) })
+                            ?: Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Heading("Название пока недоступно", "♥ В избранном · тип пока не удалось проверить")
+                                Notice(row.error.orEmpty(), true, "Повторить загрузку названия", vm::reload)
+                                TextButton(onClick = { detail(row.mediaId) }) { Text("Открыть произведение") }
+                            }
                     }
                 } else {
                     items(rows, key = { it.entry.id }) { row ->
                         row.media?.let { media ->
-                            MediaCard(media, { edit(row.entry.id) }) {
+                            MediaCard(media, { edit(row.entry.id) }, enabled = row.entry.id !in blockedEntries) {
                                 Text("${libraryStatus(row.entry.status)} · ${row.entry.progress} из ${media.totalUnits}")
                                 Text("Ваша оценка: ${row.entry.rating ?: "пока нет"}")
                                 if (row.entry.progress < media.totalUnits) {
@@ -145,7 +150,16 @@ fun LibraryScreen(
                                 }
                                 TextButton(onClick = { detail(media.id) }) { Text("Подробнее / избранное") }
                             }
-                        } ?: Notice(row.error.orEmpty(), true, "Открыть запись", { edit(row.entry.id) })
+                        } ?: Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Heading("Название пока недоступно", "Запись сохранена; тип произведения пока не удалось проверить")
+                            Text("${libraryStatus(row.entry.status)} · просмотрено частей: ${row.entry.progress}")
+                            Text("Ваша оценка: ${row.entry.rating ?: "пока нет"}")
+                            Notice(row.error.orEmpty(), true, "Повторить загрузку названия", vm::reload)
+                            TextButton(
+                                onClick = { edit(row.entry.id) },
+                                enabled = row.entry.id !in blockedEntries,
+                            ) { Text("Открыть запись") }
+                        }
                     }
                 }
             }

@@ -24,6 +24,7 @@ fun MediaDetailScreen(
     vm: MediaDetailViewModel,
     favorite: FavoriteViewModel,
     revision: Long,
+    blockedEntries: Set<String>,
     back: () -> Unit,
     edit: (String) -> Unit,
 ) {
@@ -50,7 +51,8 @@ fun MediaDetailScreen(
             if (entry != null) {
                 Text("В медиатеке · ${libraryStatus(entry.status)}", style = MaterialTheme.typography.titleMedium)
                 Text("Прогресс: ${entry.progress} из ${state.media?.totalUnits} · ваша оценка: ${entry.rating ?: "нет"}")
-                ProgressButton("Изменить прогресс и оценку", state.pending) { edit(entry.id) }
+                if (entry.id in blockedEntries) Notice("Прогресс обновляется. Проверьте результат в коллекции перед редактированием")
+                ProgressButton("Изменить прогресс и оценку", state.pending, entry.id !in blockedEntries) { edit(entry.id) }
             } else {
                 ProgressButton("Добавить в медиатеку", state.pending) { vm.add() }
             }

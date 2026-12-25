@@ -54,9 +54,18 @@ class EntryEditorViewModel(
     val state = mutable.asStateFlow()
     private var sent: EntryUpdateRequest? = null
     private var deleting = false
-    private val editable: Boolean get() = !state.value.pending && !state.value.loading && !state.value.deleted && !state.value.missing
+    private val editable: Boolean get() =
+        !library.editingBlocked(id) &&
+            !state.value.pending &&
+            !state.value.loading &&
+            !state.value.deleted &&
+            !state.value.missing
 
     fun load(): Job? {
+        if (library.editingBlocked(id)) {
+            mutable.update { it.copy(error = "Прогресс обновляется. Вернитесь в коллекцию и проверьте результат перед редактированием") }
+            return null
+        }
         if (!editable || state.value.base != null || state.value.uncertain || state.value.conflict) return null
         mutable.update { it.copy(loading = true, error = null) }
         return work.launch {

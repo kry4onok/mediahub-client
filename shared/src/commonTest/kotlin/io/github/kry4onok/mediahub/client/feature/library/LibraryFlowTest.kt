@@ -831,4 +831,127 @@ class LibraryFlowTest {
             assertNull(vm.state.value.entry)
             assertNull(vm.state.value.message)
         }
+
+    @Test fun typeFilterFindsProgressBeyondTheFirstPage() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            val offsets = mutableListOf<Int>()
+            fixture.handler = { request ->
+                if (request.url.encodedPath == "/api/v1/library/items") {
+                    val offset = request.url.parameters["offset"]!!.toInt()
+                    offsets += offset
+                    val page =
+                        if (offset == 0) {
+                            (0 until 20).map { entry.copy(id = "e$it", mediaId = "movie$it") }
+                        } else {
+                            listOf(entry.copy(id = "anime-entry", mediaId = "anime"))
+                        }
+                    json(Json.encodeToString(page))
+                } else {
+                    val id = request.url.encodedPath.substringAfterLast('/')
+                    json(Json.encodeToString(media.copy(id = id, type = if (id.startsWith("movie")) "MOVIE" else "ANIME")))
+                }
+            }
+            val vm = LibraryViewModel(fixture.library, fixture.catalog, backgroundScope)
+            vm.reload()
+            runCurrent()
+            vm.type("ANIME")
+            runCurrent()
+            assertTrue(20 in offsets, "Type filtering must reach a match on the next page")
+            assertEquals(
+                listOf("anime-entry"),
+                vm.state.value.rows
+                    .map { it.entry.id },
+            )
+            assertFalse(vm.state.value.hasMore)
+        }
+
+    @Test fun typeFilterFindsFavoritesBeyondTheFirstPage() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            val offsets = mutableListOf<Int>()
+            fixture.handler = { request ->
+                if (request.url.encodedPath == "/api/v1/library/favorites") {
+                    val offset = request.url.parameters["offset"]!!.toInt()
+                    offsets += offset
+                    val ids = if (offset == 0) (0 until 20).map { "movie$it" } else listOf("anime")
+                    json(ids.joinToString(prefix = "[", postfix = "]") { """{"mediaId":"$it","favorite":true}""" })
+                } else {
+                    val id = request.url.encodedPath.substringAfterLast('/')
+                    json(Json.encodeToString(media.copy(id = id, type = if (id.startsWith("movie")) "MOVIE" else "ANIME")))
+                }
+            }
+            val vm = LibraryViewModel(fixture.library, fixture.catalog, backgroundScope)
+            vm.favoritesOnly(true)
+            runCurrent()
+            vm.type("ANIME")
+            runCurrent()
+            assertTrue(20 in offsets, "Favorites type filtering must reach the next page")
+            assertEquals(
+                listOf("anime"),
+                vm.state.value.favorites
+                    .map { it.mediaId },
+            )
+            assertFalse(vm.state.value.hasMore)
+        }
+
+    @Test fun delayedQuickProgressBlocksTheSameEntryInOtherControllers() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            val release = CompletableDeferred<Unit>()
+            var writes = 0
+            fixture.handler = { request ->
+                when {
+                    request.method == HttpMethod.Patch -> {
+                        writes++
+                        release.await()
+                        json(Json.encodeToString(entry.copy(progress = 1, version = 2, status = "IN_PROGRESS")))
+                    }
+                    request.url.encodedPath.startsWith("/api/v1/catalog/") -> json(Json.encodeToString(media))
+                    else -> json(Json.encodeToString(entry))
+                }
+            }
+            val editor = EntryEditorViewModel(entry.id, fixture.catalog, fixture.library, backgroundScope)
+            editor.load()
+            runCurrent()
+            editor.rating("8")
+            val quick = QuickProgressViewModel(fixture.library, backgroundScope)
+            quick.advance(entry, media)
+            runCurrent()
+            val other = QuickProgressViewModel(fixture.library, backgroundScope)
+            other.advance(entry, media)
+            editor.save()
+            runCurrent()
+            assertEquals(1, writes, "One entry cannot have competing quick/editor writes")
+            assertEquals("8", editor.state.value.draft.rating)
+            release.complete(Unit)
+            runCurrent()
+        }
+
+    @Test fun unrelatedNotFoundDoesNotResolveUnknownQuickProgress() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            var code = "route_not_found"
+            fixture.handler = { request ->
+                if (request.method == HttpMethod.Patch) {
+                    json("{}", HttpStatusCode.GatewayTimeout)
+                } else {
+                    json("""{"code":"$code","message":"absent"}""", HttpStatusCode.NotFound)
+                }
+            }
+            val quick = QuickProgressViewModel(fixture.library, backgroundScope)
+            quick.advance(entry, media)
+            runCurrent()
+            quick.reconcile()
+            runCurrent()
+            assertTrue(quick.state.value.uncertain)
+            code = "library_entry_not_found"
+            quick.reconcile()
+            runCurrent()
+            assertFalse(quick.state.value.uncertain)
+        }
 }

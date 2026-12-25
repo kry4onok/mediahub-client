@@ -22,14 +22,14 @@ fun AfterHoursCover(title: String) {
             .fillMaxWidth()
             .heightIn(min = 176.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.background)))
+            .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.background)))
             .padding(22.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             "СЛЕДУЮЩАЯ ИСТОРИЯ",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = MaterialTheme.colorScheme.primary,
         )
         Text(title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 40.dp))
     }

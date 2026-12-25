@@ -23,7 +23,7 @@ def main():
         return
     if not args.serial.startswith('emulator-'):
         parser.error('Use the dedicated emulator; this scenario creates disposable local accounts')
-    email = 'after-hours-android-' + uuid.uuid4().hex + '@example.com'
+    email = 'artem.' + uuid.uuid4().hex[:6] + '@mediahub.app'
     password = 'MediaHub_UI_2026!'
     def cowboy():
         ui.tap('Каталог')
@@ -54,7 +54,7 @@ def main():
             ui.tap('Использовать этот сервер'); ui.tap('Сменить сервер')
         ui.wait('Рады видеть вас')
         ui.tap('Создать аккаунт')
-        ui.fill('Имя', 'Reader Android')
+        ui.fill('Имя', 'Artem')
         ui.fill('Email', email)
         ui.fill('Пароль', password)
         ui.screenshot('02-registration-keyboard')
@@ -107,9 +107,9 @@ def main():
         ui.tap('Открыть импортированную историю')
         ui.wait('Cowboy Bebop', contains=True)
         ui.tap('Назад'); ui.tap('Назад'); ui.tap('Профиль')
-        ui.fill('Имя', 'After Hours Android')
+        ui.fill('Имя', 'Artem')
         ui.tap('Сохранить имя'); ui.wait('Имя сохранено')
-        assert api('GET', '/api/v1/identity/me', token=token)['displayName'] == 'After Hours Android'
+        assert api('GET', '/api/v1/identity/me', token=token)['displayName'] == 'Artem'
         ui.screenshot('07-profile')
         ui.tap('Выйти из аккаунта'); ui.tap('Отмена')
         ui.tap('Выйти из аккаунта'); ui.tap('Выйти')

@@ -26,7 +26,7 @@ fun ProfileScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     var confirmLogout by remember { mutableStateOf(false) }
     Page("Профиль") {
-        AfterHoursHero("Твои истории.\nТвои правила.", user.email)
+        AfterHoursHero("Твои истории.\nТвои правила.", "Всё, что любишь, в одной коллекции")
         FormField(state.name, vm::name, "Имя", state.nameError, enabled = !state.pending)
         state.error?.let { Notice(it, error = true) }
         state.message?.let { Notice(it) }

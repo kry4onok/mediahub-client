@@ -2,7 +2,7 @@ package io.github.kry4onok.mediahub.client.feature.auth
 
 object AuthValidation {
     fun email(value: String): String? =
-        if (Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(value.trim())) null else "Укажите email, например name@example.com"
+        if (Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(value.trim())) null else "Укажите корректный email"
 
     fun password(value: String): String? =
         when {

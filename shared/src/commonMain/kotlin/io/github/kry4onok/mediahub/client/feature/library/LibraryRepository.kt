@@ -13,6 +13,22 @@ class LibraryRepository(
     private val lease = session.lease()
     private val changes = MutableStateFlow(0L)
     val revision = changes.asStateFlow()
+    private val barriers = MutableStateFlow<Set<String>>(emptySet())
+    val editingBlocks = barriers.asStateFlow()
+
+    fun editingBlocked(id: String): Boolean = id in barriers.value
+
+    internal fun beginQuickProgress(id: String): Boolean {
+        while (true) {
+            val current = barriers.value
+            if (id in current) return false
+            if (barriers.compareAndSet(current, current + id)) return true
+        }
+    }
+
+    internal fun endQuickProgress(id: String) {
+        barriers.update { it - id }
+    }
 
     fun changed() {
         changes.update { it + 1 }

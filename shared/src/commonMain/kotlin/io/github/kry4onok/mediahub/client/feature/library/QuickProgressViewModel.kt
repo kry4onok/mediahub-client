@@ -34,6 +34,7 @@ class QuickProgressViewModel(
         media: MediaDto,
     ) {
         if (state.value.pending || state.value.uncertain || entry.progress >= media.totalUnits) return
+        if (!library.beginQuickProgress(entry.id)) return
         val next = if (media.type == "MOVIE") media.totalUnits else entry.progress + 1
         mutable.value = QuickProgressState(pending = true, entryId = entry.id)
         work.launch {
@@ -49,12 +50,14 @@ class QuickProgressViewModel(
                     )
                 mutable.value = state.value.copy(confirmed = saved)
             } catch (cancelled: CancellationException) {
+                mutable.value = state.value.copy(uncertain = true, error = "Ответ потерян. Проверьте прогресс перед редактированием")
                 throw cancelled
             } catch (failure: Exception) {
                 val api = failure as? ApiFailure
                 mutable.value =
                     state.value.copy(error = failure.safeMessage(), uncertain = api?.resultMayBeUnknown == true || api?.status == 409)
             } finally {
+                if (!state.value.uncertain) library.endQuickProgress(entry.id)
                 mutable.value = state.value.copy(pending = false)
             }
         }
@@ -68,11 +71,14 @@ class QuickProgressViewModel(
             try {
                 val entry = library.entry(id)
                 library.changed()
+                library.endQuickProgress(id)
                 mutable.value = state.value.copy(confirmed = entry, uncertain = false)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                if ((failure as? ApiFailure)?.status == 404) {
+                val api = failure as? ApiFailure
+                if (api?.status == 404 && api.code == "library_entry_not_found") {
+                    library.endQuickProgress(id)
                     library.changed()
                     mutable.value = state.value.copy(uncertain = false)
                 }

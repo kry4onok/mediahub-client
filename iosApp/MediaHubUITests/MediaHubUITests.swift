@@ -3,7 +3,7 @@ import XCTest
 /// These tests operate the real native application and the configured REST server.
 /// The account is disposable local demonstration data; no credentials enter app saved state.
 final class MediaHubUITests: XCTestCase {
-    private let email = "lab4.ios.20261217@example.com"
+    private let email = "reader@mediahub.app"
     private let password = "MediaHub_UI_2026!"
 
     override func setUpWithError() throws {
@@ -11,7 +11,9 @@ final class MediaHubUITests: XCTestCase {
     }
 
     private func screenshot(_ app: XCUIApplication, _ name: String) {
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        // Let native rendering settle after an observed screen change.
+        Thread.sleep(forTimeInterval: 0.7)
+        let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
@@ -59,7 +61,6 @@ final class MediaHubUITests: XCTestCase {
                 if button.frame.midY < app.frame.minY + 62 { scrollDown(app) } else { scrollUp(app) }
             } else if attempt < 8 { scrollUp(app) } else { scrollDown(app) }
         }
-        print("MEDIAHUB_FAILURE_AX\n\(app.debugDescription)")
         XCTFail("Action is unreachable: \(label)")
     }
 
@@ -140,14 +141,18 @@ final class MediaHubUITests: XCTestCase {
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         Thread.sleep(forTimeInterval: 0.35)
         app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count) + value)
-        let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: field)
-        XCTAssertEqual(XCTWaiter.wait(for: [entered], timeout: 3), .completed, "Native input did not settle: \(label)")
-        XCTAssertEqual(field.value as? String, value, "Native input differs from the requested value: \(label)")
+        if label == "Пароль" {
+            Thread.sleep(forTimeInterval: 0.4)
+            XCTAssertTrue((field.value as? String) != value, "Secure input must not expose the password in accessibility")
+        } else {
+            let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: field)
+            XCTAssertEqual(XCTWaiter.wait(for: [entered], timeout: 3), .completed, "Native input did not settle: \(label)")
+            XCTAssertEqual(field.value as? String, value, "Native input differs from the requested value: \(label)")
+        }
     }
 
     private func waitText(_ app: XCUIApplication, _ value: String, timeout: TimeInterval = 20) {
         let exists = app.staticTexts[value].firstMatch.waitForExistence(timeout: timeout)
-        if !exists { print("MEDIAHUB_FAILURE_AX\n\(app.debugDescription)") }
         XCTAssertTrue(exists, "Missing text: \(value)")
     }
 
@@ -205,6 +210,10 @@ final class MediaHubUITests: XCTestCase {
 
     private func openConnection(_ app: XCUIApplication) {
         tap(app, "Помощь со входом")
+        if !app.buttons["Настройки подключения"].firstMatch.waitForExistence(timeout: 3), app.buttons["Помощь со входом"].firstMatch.exists {
+            // Retry opening a local dialog only after observing that it did not open.
+            tap(app, "Помощь со входом")
+        }
         tap(app, "Настройки подключения")
     }
 
@@ -243,8 +252,45 @@ final class MediaHubUITests: XCTestCase {
         waitText(app, "Рады видеть вас")
     }
 
+    /// Prepares readable exam data through the real API and leaves the app signed in.
+    func testExamPresentationWithPersistedCollection() throws {
+        _ = api("POST", "/api/v1/identity/register", ["email": email, "password": password, "displayName": "Artem"], statuses: [201, 409])
+        let token = api("POST", "/api/v1/identity/login", ["email": email, "password": password])["accessToken"] as! String
+        _ = api("PATCH", "/api/v1/identity/me", ["displayName": "Artem"], token: token)
+        let items = apiValue("GET", "/api/v1/catalog/items?limit=100") as! [[String: Any]]
+        for (query, progress, status, rating) in [("Cowboy", 3, "IN_PROGRESS", 8), ("Interstellar", 0, "PLANNED", 0), ("Chernobyl", 2, "ON_HOLD", 9)] {
+            let media = items.first { ($0["title"] as? String)?.contains(query) == true }!
+            let id = media["id"] as! String
+            var entry = api("GET", "/api/v1/library/items/by-media/" + id, token: token, statuses: [200, 404])
+            if entry["id"] == nil { entry = api("POST", "/api/v1/library/items", ["mediaId": id], token: token, statuses: [201]) }
+            var update: [String: Any] = ["version": entry["version"]!, "progress": progress, "status": status]
+            if rating > 0 { update["rating"] = rating }
+            _ = api("PATCH", "/api/v1/library/items/" + (entry["id"] as! String), update, token: token)
+            if query != "Interstellar" { _ = api("PUT", "/api/v1/library/favorites/" + id, token: token) }
+        }
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        launchAnonymous(app)
+        openConnection(app)
+        useServer(app, "http://localhost:8080")
+        login(app)
+        tap(app, "Коллекция")
+        waitText(app, "Продолжить")
+        tap(app, "+1 серия")
+        waitText(app, "4 из 26 · осталось 22")
+        screenshot(app, "after-hours-ios-02-collection")
+        tap(app, "Профиль")
+        waitText(app, "Всё, что любишь, в одной коллекции")
+        XCTAssertFalse(app.staticTexts[email].firstMatch.exists)
+        screenshot(app, "after-hours-ios-05-profile")
+        tap(app, "Каталог")
+        waitText(app, "Найдите свою историю")
+        screenshot(app, "after-hours-ios-20-catalog")
+        tap(app, "Коллекция")
+        waitText(app, "Продолжить")
+    }
+
     func testAfterHoursFavoritesQuickProgressAndExternalCatalog() throws {
-        _ = api("POST", "/api/v1/identity/register", ["email": email, "password": password, "displayName": "Reader iOS"], statuses: [201, 409])
+        _ = api("POST", "/api/v1/identity/register", ["email": email, "password": password, "displayName": "Artem"], statuses: [201, 409])
         let token = api("POST", "/api/v1/identity/login", ["email": email, "password": password])["accessToken"] as! String
         let items = apiValue("GET", "/api/v1/catalog/items?query=Cowboy") as! [[String: Any]]
         let mediaID = items.first { ($0["title"] as? String)?.contains("Cowboy Bebop") == true }!["id"] as! String
@@ -327,7 +373,7 @@ final class MediaHubUITests: XCTestCase {
     }
 
     func testAllTypesStatusesAndMovieCompletion() throws {
-        _ = api("POST", "/api/v1/identity/register", ["email": email, "password": password, "displayName": "Reader iOS"], statuses: [201, 409])
+        _ = api("POST", "/api/v1/identity/register", ["email": email, "password": password, "displayName": "Artem"], statuses: [201, 409])
         let token = api("POST", "/api/v1/identity/login", ["email": email, "password": password])["accessToken"] as! String
         let cowboy = (apiValue("GET", "/api/v1/catalog/items?query=Cowboy") as! [[String: Any]]).first { ($0["title"] as? String)?.contains("Cowboy Bebop") == true }!["id"] as! String
         let movie = (apiValue("GET", "/api/v1/catalog/items?query=Interstellar") as! [[String: Any]]).first { ($0["title"] as? String)?.contains("Interstellar") == true }!["id"] as! String
@@ -374,7 +420,6 @@ final class MediaHubUITests: XCTestCase {
         selectChip(app, "Фильмы", options: types)
         let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Interstellar")).firstMatch
         for _ in 0..<8 { if card.exists && safelyVisible(app, card) { break }; scrollUp(app) }
-        if !(card.exists && safelyVisible(app, card)) { print("MEDIAHUB_MOVIE_TARGET\n\(app.debugDescription)") }
         XCTAssertTrue(card.exists && safelyVisible(app, card))
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         tap(app, "Добавить в медиатеку")
@@ -416,6 +461,128 @@ final class MediaHubUITests: XCTestCase {
         XCTAssertEqual(field(app, "Поиск по названию").value as? String, "Interstellar")
     }
 
+    func testQuickProgressBlocksEditorUntilExactReconciliation() throws {
+        _ = api("POST", "/api/v1/identity/register", ["email": email, "password": password, "displayName": "Quick iOS"], statuses: [201, 409])
+        let token = api("POST", "/api/v1/identity/login", ["email": email, "password": password])["accessToken"] as! String
+        let items = apiValue("GET", "/api/v1/catalog/items?query=Cowboy") as! [[String: Any]]
+        let mediaID = items.first { ($0["title"] as? String)?.contains("Cowboy Bebop") == true }!["id"] as! String
+        let previous = api("GET", "/api/v1/library/items/by-media/" + mediaID, token: token, statuses: [200, 404])
+        if let id = previous["id"] as? String { _ = api("DELETE", "/api/v1/library/items/" + id, token: token, statuses: [204]) }
+        let entry = api("POST", "/api/v1/library/items", ["mediaId": mediaID], token: token, statuses: [201])
+        let path = "/api/v1/library/items/" + (entry["id"] as! String)
+        defer { _ = api("DELETE", path, token: token, statuses: [204]) }
+        _ = api("PATCH", path, ["version": entry["version"]!, "progress": 1], token: token)
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        launchAnonymous(app)
+        openConnection(app)
+        useServer(app, "http://localhost:18080")
+        login(app)
+        tap(app, "Коллекция")
+        waitText(app, "Продолжить")
+        _ = control("POST", "/rule", ["mode": "slow-drop", "method": "PATCH", "path": path, "delay": 8])
+        tap(app, "+1 серия")
+        tap(app, "Каталог")
+        openCowboy(app)
+        let editLabel = "Изменить прогресс и оценку"
+        let edit = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", editLabel)).firstMatch
+        for _ in 0..<12 {
+            if edit.exists && !edit.frame.isEmpty && edit.frame.minY >= app.frame.minY + 62 && edit.frame.maxY < app.frame.maxY - 48 { break }
+            scrollUp(app)
+        }
+        XCTAssertTrue(edit.exists, "Disabled editor control must be visible after scrolling")
+        XCTAssertGreaterThanOrEqual(edit.frame.minY, app.frame.minY + 62)
+        XCTAssertLessThan(edit.frame.maxY, app.frame.maxY - 48)
+        let enabledButton = app.buttons[editLabel].firstMatch
+        XCTAssertTrue(!enabledButton.exists || !enabledButton.isEnabled, "Same-entry editor must be blocked by pending or unknown quick progress")
+        edit.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertFalse(app.staticTexts["Ваш прогресс и личная оценка"].firstMatch.exists)
+        screenshot(app, "after-hours-ios-15-quick-editor-blocked")
+        tap(app, "Назад")
+        tap(app, "Коллекция")
+        tap(app, "Проверить прогресс")
+        tap(app, "Изменить запись")
+        waitText(app, "Ваш прогресс и личная оценка")
+        fill(app, "Ваша оценка", "9")
+        tap(app, "Сохранить изменения")
+        waitText(app, "Изменения сохранены")
+        let fresh = api("GET", path, token: token)
+        XCTAssertEqual(fresh["progress"] as? Int, 1)
+        XCTAssertEqual(fresh["rating"] as? Int, 9)
+        tap(app, "Назад")
+        tap(app, "Профиль")
+        tap(app, "Настройки подключения")
+        useServer(app, "http://localhost:8080")
+    }
+
+    func testLibraryMetadataFailurePreservesPersonalProgress() throws {
+        _ = api("POST", "/api/v1/identity/register", ["email": email, "password": password, "displayName": "Metadata iOS"], statuses: [201, 409])
+        let token = api("POST", "/api/v1/identity/login", ["email": email, "password": password])["accessToken"] as! String
+        let items = apiValue("GET", "/api/v1/catalog/items?query=Cowboy") as! [[String: Any]]
+        let mediaID = items.first { ($0["title"] as? String)?.contains("Cowboy Bebop") == true }!["id"] as! String
+        let previous = api("GET", "/api/v1/library/items/by-media/" + mediaID, token: token, statuses: [200, 404])
+        if let id = previous["id"] as? String { _ = api("DELETE", "/api/v1/library/items/" + id, token: token, statuses: [204]) }
+        let entry = api("POST", "/api/v1/library/items", ["mediaId": mediaID], token: token, statuses: [201])
+        let path = "/api/v1/library/items/" + (entry["id"] as! String)
+        defer { _ = api("DELETE", path, token: token, statuses: [204]) }
+        _ = api("PATCH", path, ["version": entry["version"]!, "progress": 4, "rating": 8], token: token)
+        _ = api("PUT", "/api/v1/library/favorites/" + mediaID, token: token)
+        defer { _ = api("DELETE", "/api/v1/library/favorites/" + mediaID, token: token, statuses: [204]) }
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        launchAnonymous(app)
+        openConnection(app)
+        useServer(app, "http://localhost:18080")
+        login(app)
+        tap(app, "Коллекция")
+        waitText(app, "Продолжить")
+        _ = control("POST", "/rule", ["mode": "unavailable", "method": "GET", "path": "/api/v1/catalog/items/" + mediaID])
+        tap(app, "Обновить")
+        waitText(app, "Смотрю · просмотрено частей: 4", timeout: 25)
+        revealText(app, "Ваша оценка: 8")
+        screenshot(app, "after-hours-ios-14-metadata-fallback")
+        tap(app, "Повторить загрузку названия")
+        waitText(app, "Продолжить")
+        waitText(app, "4 из 26 · осталось 22")
+        tap(app, "♥ Избранное")
+        tap(app, "Фильтры")
+        tap(app, "Аниме")
+        let favorite = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Cowboy Bebop")).firstMatch
+        XCTAssertTrue(favorite.waitForExistence(timeout: 20))
+        _ = control("POST", "/rule", ["mode": "unavailable", "method": "GET", "path": "/api/v1/catalog/items/" + mediaID])
+        tap(app, "Обновить")
+        waitText(app, "Название пока недоступно", timeout: 25)
+        XCTAssertFalse(app.staticTexts["Здесь пока пусто"].firstMatch.exists)
+        screenshot(app, "after-hours-ios-16-favorite-metadata-fallback")
+        tap(app, "Повторить загрузку названия")
+        XCTAssertTrue(favorite.waitForExistence(timeout: 20))
+        tap(app, "Профиль")
+        tap(app, "Настройки подключения")
+        useServer(app, "http://localhost:8080")
+    }
+
+    func testSecurePasswordAccessibilityAndRapidLogin() throws {
+        let disposableEmail = "secure-ios-" + UUID().uuidString.lowercased() + "@example.com"
+        _ = api("POST", "/api/v1/identity/register", ["email": disposableEmail, "password": password, "displayName": "Secure iOS"], statuses: [201])
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        launchAnonymous(app)
+        openConnection(app)
+        useServer(app, "http://localhost:8080")
+        for _ in 0..<3 {
+            app.terminate()
+            app.launch()
+            waitText(app, "Рады видеть вас", timeout: 40)
+            fill(app, "Email", disposableEmail)
+            fill(app, "Пароль", password)
+            let exposed = field(app, "Пароль").value as? String ?? ""
+            XCTAssertTrue(exposed != password, "Password accessibility value must be masked")
+            tap(app, "Войти")
+            XCTAssertTrue(app.buttons["Каталог"].firstMatch.waitForExistence(timeout: 30))
+            tap(app, "Профиль")
+            tap(app, "Выйти из аккаунта")
+            tap(app, "Выйти")
+            waitText(app, "Рады видеть вас")
+        }
+    }
+
     func testRealBackendJourney() throws {
         let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
         app.launch()
@@ -434,7 +601,7 @@ final class MediaHubUITests: XCTestCase {
             tap(app, "Назад")
         }
         app.terminate()
-        try verifyRapidSecureInputKeepsAllCharacters()
+        try verifySecureInputAccessibilityAcrossLaunches()
         try verifyRegisterUsingRealApi()
         try verifyCompleteLibraryAndProfileFlowUsingRealApi()
         try verifyNetworkFailuresUsingRealApi()
@@ -446,7 +613,7 @@ final class MediaHubUITests: XCTestCase {
         waitText(app, "Рады видеть вас", timeout: 40)
         tap(app, "Создать аккаунт")
         waitText(app, "Ваша следующая история")
-        fill(app, "Имя", "Reader iOS")
+        fill(app, "Имя", "Artem")
         fill(app, "Email", email)
         fill(app, "Пароль", password)
         let create = app.buttons["Создать аккаунт"].firstMatch
@@ -468,7 +635,7 @@ final class MediaHubUITests: XCTestCase {
         waitText(app, "Имя должно содержать от 2 до 50 символов")
         screenshot(app, "ios-21-validation-safe-area")
         XCTAssertGreaterThanOrEqual(app.staticTexts["MediaHub"].firstMatch.frame.minY, toolbarTop - 1)
-        fill(app, "Имя", "Reader iOS")
+        fill(app, "Имя", "Artem")
         fill(app, "Email", email)
         fill(app, "Пароль", password)
         let create = app.buttons["Создать аккаунт"].firstMatch
@@ -512,6 +679,10 @@ final class MediaHubUITests: XCTestCase {
             tap(app, "Профиль")
             if !app.staticTexts["Твои истории.\nТвои правила."].firstMatch.waitForExistence(timeout: 3) { tap(app, "Профиль") }
             tap(app, "Выйти из аккаунта")
+            if !app.staticTexts["Выйти из аккаунта?"].firstMatch.waitForExistence(timeout: 3), app.buttons["Выйти из аккаунта"].firstMatch.exists {
+                // Repeat only opening the local dialog after observing the unchanged profile.
+                tap(app, "Выйти из аккаунта")
+            }
             tap(app, "Выйти")
         } else if app.buttons["Войти в другой аккаунт"].exists {
             tap(app, "Войти в другой аккаунт")
@@ -520,7 +691,7 @@ final class MediaHubUITests: XCTestCase {
     }
 
     func testEditorConflictWithRealApi() throws {
-        let fixture = api("POST", "/api/v1/identity/register", ["email": email, "password": password, "displayName": "Reader iOS"], statuses: [201, 409])
+        let fixture = api("POST", "/api/v1/identity/register", ["email": email, "password": password, "displayName": "Artem"], statuses: [201, 409])
         if let code = fixture["code"] as? String { XCTAssertEqual(code, "email_already_exists") }
         let token = api("POST", "/api/v1/identity/login", ["email": email, "password": password])["accessToken"] as! String
         let items = apiValue("GET", "/api/v1/catalog/items?query=Cowboy") as! [[String: Any]]
@@ -669,7 +840,7 @@ final class MediaHubUITests: XCTestCase {
         useServer(app, "http://localhost:8080")
     }
 
-    private func verifyRapidSecureInputKeepsAllCharacters() throws {
+    private func verifySecureInputAccessibilityAcrossLaunches() throws {
         let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
         for attempt in 1...3 {
             app.terminate()
@@ -677,7 +848,7 @@ final class MediaHubUITests: XCTestCase {
             waitText(app, "Рады видеть вас", timeout: 40)
             fill(app, "Пароль", password)
             let field = app.textViews.matching(NSPredicate(format: "label BEGINSWITH %@", "Пароль")).firstMatch
-            XCTAssertEqual(field.value as? String, password, "Secure input lost characters on attempt \(attempt)")
+            XCTAssertTrue((field.value as? String) != password, "Secure input exposed characters on attempt \(attempt)")
         }
     }
 
@@ -697,7 +868,7 @@ final class MediaHubUITests: XCTestCase {
         tap(app, "Создать аккаунт")
         waitText(app, "Имя должно содержать от 2 до 50 символов")
         screenshot(app, "ios-03-registration-validation")
-        fill(app, "Имя", "Reader iOS")
+        fill(app, "Имя", "Artem")
         fill(app, "Email", email)
         fill(app, "Пароль", password)
         screenshot(app, "ios-03-registration-keyboard")
@@ -711,7 +882,6 @@ final class MediaHubUITests: XCTestCase {
             }
         }
         openCatalog(app)
-        print("MEDIAHUB_CATALOG_ACCESSIBILITY_BEGIN\n\(app.debugDescription)\nMEDIAHUB_CATALOG_ACCESSIBILITY_END")
         screenshot(app, "ios-04-catalog")
     }
 

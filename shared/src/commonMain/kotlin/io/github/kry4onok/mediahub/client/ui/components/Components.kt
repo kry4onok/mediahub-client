@@ -42,6 +42,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.editableText
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -129,7 +132,11 @@ fun SecurePasswordField(
 ) {
     OutlinedSecureTextField(
         state = state,
-        modifier = Modifier.fillMaxWidth(),
+        modifier =
+            Modifier.fillMaxWidth().semantics {
+                // Preserve the text input actions while keeping secure content out of the AX value.
+                editableText = AnnotatedString("•".repeat(state.text.length))
+            },
         label = { Text(label) },
         enabled = enabled,
         isError = error != null,
@@ -235,10 +242,12 @@ fun ChoiceChips(
 fun MediaCard(
     media: MediaDto,
     onClick: () -> Unit,
+    enabled: Boolean = true,
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
     Card(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {

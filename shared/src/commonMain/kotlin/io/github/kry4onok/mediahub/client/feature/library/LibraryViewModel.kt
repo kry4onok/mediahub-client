@@ -60,7 +60,9 @@ class LibraryViewModel(
     }
 
     fun type(value: String?) {
+        if (value != null && value !in setOf("ANIME", "MOVIE", "SERIES")) return
         mutable.update { it.copy(type = value) }
+        reload()
     }
 
     fun reset() {
@@ -90,6 +92,8 @@ class LibraryViewModel(
         val current = ++generation
         val status = state.value.status
         val minimumRating = state.value.minimumRating
+        val favoritesOnly = state.value.favoritesOnly
+        val type = state.value.type
         if (!more) {
             offset = 0
             catalog.clearCache()
@@ -107,60 +111,61 @@ class LibraryViewModel(
         request =
             work.launch {
                 try {
-                    if (state.value.favoritesOnly) {
-                        val page = library.favorites(offset)
-                        val rows =
-                            coroutineScope {
-                                page
-                                    .map { favorite ->
-                                        async {
-                                            try {
-                                                FavoriteRow(favorite.mediaId, catalog.media(favorite.mediaId))
-                                            } catch (cancelled: CancellationException) {
-                                                throw cancelled
-                                            } catch (failure: Exception) {
-                                                FavoriteRow(favorite.mediaId, error = failure.safeMessage())
+                    var hasNext: Boolean
+                    var found: Boolean
+                    do {
+                        if (favoritesOnly) {
+                            val page = library.favorites(offset)
+                            val resolved =
+                                coroutineScope {
+                                    page
+                                        .map { favorite ->
+                                            async {
+                                                try {
+                                                    FavoriteRow(favorite.mediaId, catalog.media(favorite.mediaId))
+                                                } catch (cancelled: CancellationException) {
+                                                    throw cancelled
+                                                } catch (failure: Exception) {
+                                                    FavoriteRow(favorite.mediaId, error = failure.safeMessage())
+                                                }
                                             }
-                                        }
-                                    }.awaitAll()
-                            }
-                        if (current == generation) {
+                                        }.awaitAll()
+                                }
+                            if (current != generation) return@launch
                             offset += page.size
+                            hasNext = page.size == 20
+                            found = resolved.any { type == null || it.media?.type == type }
+                            val matching = resolved.filter { type == null || it.media == null || it.media.type == type }
                             mutable.update {
-                                it.copy(
-                                    favorites = (if (more) it.favorites + rows else rows).distinctBy { it.mediaId },
-                                    hasMore = page.size == 20,
-                                )
+                                it.copy(favorites = (it.favorites + matching).distinctBy { row -> row.mediaId }, hasMore = hasNext)
+                            }
+                        } else {
+                            val page = library.list(status, offset, minimumRating)
+                            val resolved =
+                                coroutineScope {
+                                    page
+                                        .map { entry ->
+                                            async {
+                                                try {
+                                                    LibraryRow(entry, catalog.media(entry.mediaId))
+                                                } catch (cancelled: CancellationException) {
+                                                    throw cancelled
+                                                } catch (failure: Exception) {
+                                                    LibraryRow(entry, error = failure.safeMessage())
+                                                }
+                                            }
+                                        }.awaitAll()
+                                }
+                            if (current != generation) return@launch
+                            offset += page.size
+                            hasNext = page.size == 20
+                            found = resolved.any { type == null || it.media?.type == type }
+                            val matching = resolved.filter { type == null || it.media == null || it.media.type == type }
+                            mutable.update {
+                                it.copy(rows = (it.rows + matching).distinctBy { row -> row.entry.id }, hasMore = hasNext)
                             }
                         }
-                        return@launch
-                    }
-                    val page = library.list(status, offset, minimumRating)
-                    val rows =
-                        coroutineScope {
-                            page
-                                .map { entry ->
-                                    async {
-                                        try {
-                                            LibraryRow(entry, catalog.media(entry.mediaId))
-                                        } catch (cancelled: CancellationException) {
-                                            throw cancelled
-                                        } catch (failure: Exception) {
-                                            LibraryRow(entry, error = failure.safeMessage())
-                                        }
-                                    }
-                                }.awaitAll()
-                        }
-                    if (current == generation) {
-                        offset += page.size
-                        mutable.update {
-                            it.copy(
-                                rows = (if (more) it.rows + rows else rows).distinctBy { row -> row.entry.id },
-                                hasMore =
-                                    page.size == 20,
-                            )
-                        }
-                    }
+                    } while (type != null && hasNext && !found)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {

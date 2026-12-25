@@ -104,6 +104,12 @@ def make_servers(upstream, data_port=18080, control_port=18081):
             rule, event = state.begin(self.command, path)
             connection = None
             try:
+                if rule['mode'] == 'unavailable':
+                    # A deterministic error response lets clients exercise fallback even when
+                    # their HTTP stack safely repeats disconnected GET requests.
+                    state.update(event, status=503)
+                    self.json_reply(503, {'code': 'service_unavailable', 'message': 'Development upstream unavailable'})
+                    return
                 if rule['mode'] == 'slow-drop':
                     time.sleep(rule.get('delay', 8))
                     self.close_connection = True
@@ -150,8 +156,8 @@ def make_servers(upstream, data_port=18080, control_port=18081):
                 rule = json.loads(self.body())
                 if not isinstance(rule, dict) or set(rule) - {'mode', 'method', 'path', 'delay'}:
                     raise ValueError('Unknown rule field')
-                if rule.get('mode') not in {'pass', 'slow-drop', 'drop-response'}:
-                    raise ValueError('Expected pass, slow-drop or drop-response')
+                if rule.get('mode') not in {'pass', 'slow-drop', 'drop-response', 'unavailable'}:
+                    raise ValueError('Unsupported failure mode')
                 if 'method' in rule and rule['method'] not in METHODS:
                     raise ValueError('Invalid HTTP method')
                 if 'path' in rule and (not isinstance(rule['path'], str) or not rule['path'].startswith('/')):

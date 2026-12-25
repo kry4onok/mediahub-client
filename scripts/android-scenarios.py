@@ -149,6 +149,62 @@ def extended(ui,email,password,token):
     ui.tap('Назад');ui.tap('Профиль');ui.tap('Выйти из аккаунта');ui.tap('Выйти');ui.wait('Рады видеть вас')
 
 
+def review_regression(ui, email, password, token, quick=False):
+    media = next(m for m in api('GET', '/api/v1/catalog/items?query=Cowboy') if 'Cowboy Bebop' in m['title'])
+    entry = api('POST', '/api/v1/library/items', dict(mediaId=media['id']), token=token, expected=201)
+    path = '/api/v1/library/items/' + entry['id']
+    api('PATCH', path, dict(version=entry['version'], progress=1 if quick else 4, rating=8), token=token)
+    if not quick:
+        api('PUT', '/api/v1/library/favorites/'+media['id'], token=token)
+    try:
+        anonymous(ui)
+        ui.tap('Помощь со входом'); ui.tap('Настройки подключения'); origin(ui, 'http://10.0.2.2:18080')
+        login(ui, email, password); ui.tap('Коллекция'); ui.wait('Продолжить')
+        if quick:
+            control('POST', '/rule', dict(mode='slow-drop', method='PATCH', path=path, delay=8))
+            ui.tap('+1 серия')
+            ui.tap('Каталог'); ui.fill('Поиск по названию', 'Cowboy'); ui.tap(media['title'])
+            ui.wait('Произведение')
+            root = ui.tree(); node = ui.find('Изменить прогресс и оценку', root=root)
+            if node is None or not ui.visible(node):
+                reveal(ui, 'Изменить прогресс и оценку'); root = ui.tree(); node = ui.find('Изменить прогресс и оценку', root=root)
+            parents = {child: parent for parent in root.iter() for child in parent}
+            current = node; disabled = False
+            while current is not None:
+                disabled = disabled or current.get('enabled') == 'false' or current.get('disabled') == 'true'
+                current = parents.get(current)
+            assert disabled, 'Same-entry editor must be disabled until exact reconciliation'
+            x1,y1,x2,y2 = ui.bounds(node)
+            ui.adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2))
+            assert ui.find('Ваш прогресс и личная оценка') is None
+            ui.screenshot('18-quick-editor-blocked')
+            ui.tap('Назад'); ui.tap('Коллекция'); ui.tap('Проверить прогресс')
+            ui.tap('Изменить запись'); ui.wait('Ваш прогресс и личная оценка')
+            ui.fill('Ваша оценка', '9'); ui.tap('Сохранить изменения'); ui.wait('Изменения сохранены')
+            saved = api('GET', path, token=token)
+            assert saved['progress'] == 1 and saved['rating'] == 9
+            ui.tap('Назад')
+        else:
+            control('POST', '/rule', dict(mode='unavailable', method='GET', path='/api/v1/catalog/items/'+media['id']))
+            ui.tap('Обновить'); ui.wait('Смотрю · просмотрено частей: 4', timeout=25)
+            reveal(ui, 'Ваша оценка: 8'); ui.screenshot('17-metadata-fallback')
+            saved = api('GET', path, token=token)
+            assert saved['progress'] == 4 and saved['rating'] == 8
+            ui.tap('Повторить загрузку названия'); ui.wait('4 из 26 · осталось 22')
+            ui.tap('♥ Избранное'); ui.tap('Фильтры'); chip(ui,'Аниме',['Все типы','Аниме','Сериалы','Фильмы'])
+            reveal(ui,media['title'])
+            control('POST','/rule',dict(mode='unavailable',method='GET',path='/api/v1/catalog/items/'+media['id']))
+            ui.tap('Обновить'); ui.wait('Название пока недоступно',timeout=25)
+            assert ui.find('Здесь пока пусто') is None
+            ui.screenshot('19-favorite-metadata-fallback')
+            ui.tap('Повторить загрузку названия'); reveal(ui,media['title'])
+        ui.tap('Профиль'); ui.tap('Настройки подключения'); origin(ui, 'http://10.0.2.2:8080')
+    finally:
+        api('DELETE', path, token=token, expected=204)
+        if not quick:
+            api('DELETE','/api/v1/library/favorites/'+media['id'],token=token,expected=204)
+
+
 def latest_event():
     return max([e['id'] for e in control('GET','/state')['events']],default=0)
 
@@ -218,8 +274,28 @@ def accessibility(ui):
         ui.adb('shell','settings','put','system','font_scale',previous)
 
 
+def presentation(ui,email,password,token):
+    """The same server account and progress previously saved by the native iOS exam scenario."""
+    profile=api('GET','/api/v1/identity/me',token=token)
+    assert profile['displayName']=='Artem', 'Prepare testExamPresentationWithPersistedCollection first'
+    media=next(m for m in api('GET','/api/v1/catalog/items?query=Cowboy') if 'Cowboy' in m['title'])
+    saved=api('GET','/api/v1/library/items/by-media/'+media['id'],token=token)
+    assert saved['progress']==4 and saved['rating']==8
+    anonymous(ui)
+    ui.tap('Помощь со входом');ui.tap('Настройки подключения');origin(ui,'http://10.0.2.2:8080')
+    login(ui,email,password)
+    ui.wait('Продолжить');ui.wait('4 из 26 · осталось 22')
+    ui.tap('Обновить');ui.wait('4 из 26 · осталось 22')
+    ui.screenshot('20-exam-collection')
+    ui.tap('Профиль');ui.wait('Всё, что любишь, в одной коллекции')
+    assert ui.find(email) is None
+    ui.screenshot('07-profile')
+    ui.tap('Каталог');ui.wait('Найдите свою историю');ui.screenshot('21-exam-catalog')
+    ui.tap('Коллекция');ui.wait('Продолжить')
+
+
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('scenario',choices=['extended','recovery','accessibility'])
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('scenario',choices=['extended','recovery','accessibility','metadata','quick','presentation'])
     p.add_argument('--serial',default='emulator-5556');p.add_argument('--output',type=Path,default=Path('screens/after-hours/android'))
     args=p.parse_args()
     if not args.serial.startswith('emulator-'):p.error('Requires the dedicated emulator')
@@ -227,10 +303,15 @@ def main():
     try:
         if args.scenario=='accessibility':accessibility(ui)
         else:
-            email='android-'+args.scenario+'-'+uuid.uuid4().hex+'@example.com';password='MediaHub_UI_2026!'
-            api('POST','/api/v1/identity/register',dict(email=email,password=password,displayName='Android '+args.scenario),expected=201)
+            email='reader@mediahub.app' if args.scenario=='presentation' else 'android-'+args.scenario+'-'+uuid.uuid4().hex+'@example.com';password='MediaHub_UI_2026!'
+            api('POST','/api/v1/identity/register',dict(email=email,password=password,displayName='Android '+args.scenario),expected=[201,409] if args.scenario=='presentation' else 201)
             token=api('POST','/api/v1/identity/login',dict(email=email,password=password))['accessToken']
-            (extended if args.scenario=='extended' else recovery)(ui,email,password,token)
+            if args.scenario=='presentation':
+                presentation(ui,email,password,token)
+            elif args.scenario in ['metadata', 'quick']:
+                review_regression(ui, email, password, token, quick=args.scenario=='quick')
+            else:
+                (extended if args.scenario=='extended' else recovery)(ui,email,password,token)
         print('PASS: Android '+args.scenario+' (real app and backend)',flush=True)
     except Exception:
         ui.screenshot('failure-'+args.scenario)

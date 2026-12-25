@@ -1,5 +1,7 @@
 package io.github.kry4onok.mediahub.client
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -116,7 +118,7 @@ private fun AnonymousNavigation(
     state: SessionState,
 ) {
     val nav = rememberNavController()
-    NavHost(nav, startDestination = SignIn) {
+    NavHost(nav, startDestination = SignIn, enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None }) {
         composable<SignIn> {
             val settings = { nav.navigate(Connection) }
             if (state.canRestore || state.cleanupRequired) {
@@ -158,6 +160,8 @@ private fun AuthorizedNavigation(
     val catalog = remember { CatalogRepository(container.session) }
     val library = remember { LibraryRepository(container.session) }
     val revision by library.revision.collectAsStateWithLifecycle()
+    val blockedEntries by library.editingBlocks.collectAsStateWithLifecycle()
+    val openEditor: (String) -> Unit = { id -> if (!library.editingBlocked(id)) nav.navigate(Editor(id)) }
     val current by nav.currentBackStackEntryAsState()
     val destination = current?.destination
     val atCatalog = destination?.hasRoute<Catalog>() == true
@@ -195,7 +199,13 @@ private fun AuthorizedNavigation(
             }
         }
     }) { padding ->
-        NavHost(nav, startDestination = Library, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
+        NavHost(
+            nav,
+            startDestination = Library,
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+        ) {
             composable<Catalog> {
                 val vm = viewModel { CatalogViewModel(catalog) }
                 CatalogScreen(vm, { nav.navigate(ExternalSearch) }) { nav.navigate(Detail(it)) }
@@ -207,18 +217,18 @@ private fun AuthorizedNavigation(
             composable<Library> {
                 val vm = viewModel { LibraryViewModel(library, catalog) }
                 val quick = viewModel { QuickProgressViewModel(library) }
-                LibraryScreen(vm, quick, revision, { nav.navigate(Editor(it)) }, { nav.navigate(Detail(it)) }, { top(Catalog) })
+                LibraryScreen(vm, quick, revision, blockedEntries, openEditor, { nav.navigate(Detail(it)) }, { top(Catalog) })
             }
             composable<Detail> { entry ->
                 val route = entry.toRoute<Detail>()
                 val vm = viewModel { MediaDetailViewModel(route.mediaId, catalog, library) }
                 val favorite = viewModel { FavoriteViewModel(route.mediaId, library) }
-                MediaDetailScreen(vm, favorite, revision, { nav.popBackStack() }, { nav.navigate(Editor(it)) })
+                MediaDetailScreen(vm, favorite, revision, blockedEntries, { nav.popBackStack() }, openEditor)
             }
             composable<Editor> { entry ->
                 val route = entry.toRoute<Editor>()
                 val vm = viewModel { EntryEditorViewModel(route.entryId, catalog, library) }
-                EntryEditorScreen(vm) { nav.popBackStack() }
+                EntryEditorScreen(vm, route.entryId in blockedEntries) { nav.popBackStack() }
             }
             composable<Profile> {
                 val vm = viewModel { ProfileViewModel(container.session) }

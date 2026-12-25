@@ -102,6 +102,15 @@ class FaultProxyTest(unittest.TestCase):
         self.assertEqual(state['events'][-1]['mode'], 'drop-response')
         self.assertNotIn('test-fixture', json.dumps(state))
 
+    def test_unavailable_is_a_one_shot_error_without_forwarding(self):
+        self.assertEqual(self.configure('unavailable', method='POST', path='/items')[0], 200)
+        status, body = self.post()
+        self.assertEqual(status, 503)
+        self.assertEqual(json.loads(body)['code'], 'service_unavailable')
+        self.assertEqual(self.received, [])
+        self.assertEqual(self.post()[0], 201)
+        self.assertEqual(len(self.received), 1)
+
     def test_rejects_invalid_rule_without_changing_traffic(self):
         self.assertEqual(self.configure('unknown')[0], 400)
         self.assertEqual(self.configure('slow-drop', delay=-1)[0], 400)

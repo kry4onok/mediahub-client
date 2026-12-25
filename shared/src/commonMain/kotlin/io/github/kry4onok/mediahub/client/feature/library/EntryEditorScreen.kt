@@ -29,13 +29,14 @@ import kotlinx.coroutines.launch
 @Composable
 fun EntryEditorScreen(
     vm: EntryEditorViewModel,
+    blocked: Boolean,
     back: () -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val guard = remember(vm) { EditorExitGuard() }
     val work = rememberCoroutineScope()
     val discard by guard.state.collectAsStateWithLifecycle()
-    val editable = !state.pending && !state.uncertain && !state.conflict && !state.missing
+    val editable = !blocked && !state.pending && !state.uncertain && !state.conflict && !state.missing
     val exit = {
         if (guard.request(state.hasChanges, state.pending || state.loading, state.uncertain || state.conflict)) back()
     }
@@ -43,6 +44,7 @@ fun EntryEditorScreen(
     LaunchedEffect(vm) { vm.load() }
     LaunchedEffect(state.deleted) { if (state.deleted) back() }
     Page("Запись медиатеки", exit) {
+        if (blocked) Notice("Прогресс обновляется. Вернитесь в коллекцию и проверьте результат перед редактированием")
         if (state.loading) Loading("Загружаем запись…")
         state.media?.let { Heading(it.title, "Ваш прогресс и личная оценка") }
         state.error?.let { Notice(it, error = true) }
