@@ -28,7 +28,7 @@ fun AfterHoursHero(
             ).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("MEDIAHUB / YOUR NEXT STORY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        Text("MEDIAHUB", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         Text(title, style = MaterialTheme.typography.headlineLarge)
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

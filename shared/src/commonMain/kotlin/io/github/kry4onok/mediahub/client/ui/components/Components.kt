@@ -1,5 +1,6 @@
 package io.github.kry4onok.mediahub.client.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,12 +30,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -61,7 +63,7 @@ fun ScreenFrame(
 ) {
     Scaffold(topBar = {
         TopAppBar(title = { Text(title, style = MaterialTheme.typography.titleLarge) }, navigationIcon = {
-            if (onBack != null) TextButton(onClick = onBack) { Text("Назад") }
+            if (onBack != null) ActionButton(onClick = onBack) { Text("Назад") }
         }, actions = actions)
     }) { padding -> content(Modifier.fillMaxSize().padding(padding)) }
 }
@@ -165,6 +167,26 @@ fun ProgressButton(
 }
 
 @Composable
+fun ActionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    destructive: Boolean = false,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 44.dp),
+        enabled = enabled,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, color.copy(alpha = if (enabled) .65f else .2f)),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
+        content = content,
+    )
+}
+
+@Composable
 fun Notice(
     text: String,
     error: Boolean = false,
@@ -178,7 +200,7 @@ fun Notice(
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text, style = MaterialTheme.typography.bodyMedium)
-            if (action != null && onAction != null) TextButton(onClick = onAction) { Text(action) }
+            if (action != null && onAction != null) ActionButton(onClick = onAction) { Text(action) }
         }
     }
 }
@@ -202,13 +224,14 @@ fun Confirm(
     confirm: String,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
+    destructive: Boolean = false,
 ) {
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(title) },
         text = { Text(message) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Отмена") } },
+        confirmButton = { ActionButton(onClick = onConfirm, destructive = destructive) { Text(confirm) } },
+        dismissButton = { ActionButton(onClick = onCancel) { Text("Отмена") } },
     )
 }
 

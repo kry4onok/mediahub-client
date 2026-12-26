@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.kry4onok.mediahub.client.ui.components.ActionButton
 import io.github.kry4onok.mediahub.client.ui.components.AfterHoursCover
 import io.github.kry4onok.mediahub.client.ui.components.ChoiceChips
 import io.github.kry4onok.mediahub.client.ui.components.Heading
@@ -49,10 +49,10 @@ fun LibraryScreen(
     val favorites = state.favorites
     val continuing = rows.firstOrNull { it.entry.status == "IN_PROGRESS" && it.media != null && it.entry.progress < it.media.totalUnits }
     ScreenFrame("MediaHub", actions = {
-        TextButton(onClick = vm::reload, enabled = !state.loading && !state.loadingMore) { Text("Обновить") }
+        ActionButton(onClick = vm::reload, enabled = !state.loading && !state.loadingMore) { Text("Обновить") }
     }) { modifier ->
         LazyColumn(modifier, contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item { Heading("Твоя следующая\nлюбимая серия.", "AFTER HOURS / ЛИЧНАЯ КОЛЛЕКЦИЯ") }
+            item { Heading("Твоя следующая\nлюбимая серия.", "Личная коллекция") }
             if (!state.favoritesOnly && continuing != null) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -68,7 +68,7 @@ fun LibraryScreen(
                             action.pending,
                             !action.uncertain,
                         ) { quick.advance(continuing.entry, continuing.media) }
-                        TextButton(
+                        ActionButton(
                             onClick = { edit(continuing.entry.id) },
                             enabled = !action.pending && !action.uncertain,
                         ) { Text("Изменить запись") }
@@ -85,8 +85,8 @@ fun LibraryScreen(
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = { filters = !filters }) { Text(if (filters) "Скрыть фильтры" else "Фильтры") }
-                    if (!filters) TextButton(onClick = vm::planned) { Text("В планах") }
+                    ActionButton(onClick = { filters = !filters }) { Text(if (filters) "Скрыть фильтры" else "Фильтры") }
+                    if (!filters) ActionButton(onClick = vm::planned) { Text("В планах") }
                 }
             }
             if (filters) {
@@ -114,7 +114,7 @@ fun LibraryScreen(
                         )
                     }
                 }
-                item { TextButton(onClick = vm::reset) { Text("Сбросить фильтры") } }
+                item { ActionButton(onClick = vm::reset) { Text("Сбросить фильтры") } }
             }
             if (!filters && (state.status != null || state.minimumRating != null || state.type != null)) {
                 item {
@@ -130,7 +130,7 @@ fun LibraryScreen(
             if (!state.loading && state.error == null && !state.hasMore && rows.isEmpty() && favorites.isEmpty()) {
                 item {
                     Heading("Здесь пока пусто", "Найдите историю в каталоге или измените фильтры")
-                    TextButton(onClick = catalog) { Text("Открыть каталог") }
+                    ActionButton(onClick = catalog) { Text("Открыть каталог") }
                 }
             }
             if (!state.loading) {
@@ -140,7 +140,7 @@ fun LibraryScreen(
                             ?: Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Heading("Название пока недоступно", "♥ В избранном · тип пока не удалось проверить")
                                 Notice(row.error.orEmpty(), true, "Повторить загрузку названия", vm::reload)
-                                TextButton(onClick = { detail(row.mediaId) }) { Text("Открыть произведение") }
+                                ActionButton(onClick = { detail(row.mediaId) }) { Text("Открыть произведение") }
                             }
                     }
                 } else {
@@ -150,21 +150,21 @@ fun LibraryScreen(
                                 Text("${libraryStatus(row.entry.status)} · ${row.entry.progress} из ${media.totalUnits}")
                                 Text("Ваша оценка: ${row.entry.rating ?: "пока нет"}")
                                 if (row.entry.progress < media.totalUnits) {
-                                    TextButton(
+                                    ActionButton(
                                         onClick = { quick.advance(row.entry, media) },
                                         enabled = !action.pending && !action.uncertain,
                                     ) {
                                         Text(if (media.type == "MOVIE") "Завершить фильм" else "+1 серия")
                                     }
                                 }
-                                TextButton(onClick = { detail(media.id) }) { Text("Подробнее / избранное") }
+                                ActionButton(onClick = { detail(media.id) }) { Text("Подробнее / избранное") }
                             }
                         } ?: Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Heading("Название пока недоступно", "Запись сохранена; тип произведения пока не удалось проверить")
                             Text("${libraryStatus(row.entry.status)} · просмотрено частей: ${row.entry.progress}")
                             Text("Ваша оценка: ${row.entry.rating ?: "пока нет"}")
                             Notice(row.error.orEmpty(), true, "Повторить загрузку названия", vm::reload)
-                            TextButton(
+                            ActionButton(
                                 onClick = { edit(row.entry.id) },
                                 enabled = row.entry.id !in blockedEntries,
                             ) { Text("Открыть запись") }
@@ -175,7 +175,7 @@ fun LibraryScreen(
             if (state.hasMore &&
                 !state.loading
             ) {
-                item { TextButton(onClick = vm::loadMore, enabled = !state.loadingMore) { Text("Показать ещё") } }
+                item { ActionButton(onClick = vm::loadMore, enabled = !state.loadingMore) { Text("Показать ещё") } }
             }
             if (state.loadingMore) item { Loading() }
         }

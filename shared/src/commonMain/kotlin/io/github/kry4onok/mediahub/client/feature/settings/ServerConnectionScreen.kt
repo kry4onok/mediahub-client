@@ -1,11 +1,11 @@
 package io.github.kry4onok.mediahub.client.feature.settings
 
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.kry4onok.mediahub.client.ui.components.ActionButton
 import io.github.kry4onok.mediahub.client.ui.components.Confirm
 import io.github.kry4onok.mediahub.client.ui.components.FormField
 import io.github.kry4onok.mediahub.client.ui.components.Heading
@@ -33,7 +33,7 @@ fun ServerConnectionScreen(
         state.error?.let { Notice(it, error = true) }
         state.message?.let { Notice(it) }
         ProgressButton("Проверить соединение", state.pending) { vm.check() }
-        TextButton(onClick = vm::save, enabled = !state.pending) { Text("Использовать этот сервер") }
+        ActionButton(onClick = vm::save, enabled = !state.pending) { Text("Использовать этот сервер") }
         Text("При смене сервера текущая сессия завершается. Ваша медиатека хранится на выбранном сервере")
     }
     if (state.confirmChange) {

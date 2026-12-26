@@ -1,10 +1,10 @@
 package io.github.kry4onok.mediahub.client.feature.catalog
 
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.kry4onok.mediahub.client.ui.components.ActionButton
 import io.github.kry4onok.mediahub.client.ui.components.AfterHoursHero
 import io.github.kry4onok.mediahub.client.ui.components.ChoiceChips
 import io.github.kry4onok.mediahub.client.ui.components.FormField
@@ -45,7 +45,7 @@ fun ExternalCatalogScreen(
         state.items.forEach { item ->
             Heading(item.title, "${item.provider} · ${item.totalUnits?.let { "$it частей" } ?: "Количество частей ещё неизвестно"}")
             Text("Внешняя оценка: ${rating(item.externalRating)}")
-            TextButton(
+            ActionButton(
                 onClick = { vm.importMedia(item) },
                 enabled =
                     !state.pending && state.importedId == null && (item.totalUnits != null || item.provider == "TMDB"),
@@ -53,6 +53,5 @@ fun ExternalCatalogScreen(
                 Text("Импортировать ${item.title}")
             }
         }
-        Text("AniList · anilist.co / TMDB · themoviedb.org. Этот продукт использует TMDB API, но не одобрен и не сертифицирован TMDB.")
     }
 }

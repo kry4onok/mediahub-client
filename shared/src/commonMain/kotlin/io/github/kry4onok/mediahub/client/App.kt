@@ -11,7 +11,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +49,7 @@ import io.github.kry4onok.mediahub.client.feature.profile.ProfileScreen
 import io.github.kry4onok.mediahub.client.feature.profile.ProfileViewModel
 import io.github.kry4onok.mediahub.client.feature.settings.ServerConnectionScreen
 import io.github.kry4onok.mediahub.client.feature.settings.ServerConnectionViewModel
+import io.github.kry4onok.mediahub.client.ui.components.ActionButton
 import io.github.kry4onok.mediahub.client.ui.components.Heading
 import io.github.kry4onok.mediahub.client.ui.components.Loading
 import io.github.kry4onok.mediahub.client.ui.components.MediaSymbol
@@ -83,6 +83,7 @@ import kotlinx.serialization.Serializable
 @Composable
 fun App(container: ApplicationContainer) {
     val session by container.session.state.collectAsStateWithLifecycle()
+    val appearance by container.appearance.state.collectAsStateWithLifecycle()
     var starting by remember(container) { mutableStateOf(true) }
     LaunchedEffect(container) {
         try {
@@ -91,7 +92,7 @@ fun App(container: ApplicationContainer) {
             starting = false
         }
     }
-    MediaHubTheme {
+    MediaHubTheme(appearance.settings) {
         Surface(Modifier.fillMaxSize()) {
             if (session.changingServer) {
                 Page("MediaHub") { Loading("Меняем сервер…") }
@@ -122,7 +123,7 @@ private fun AnonymousNavigation(
         composable<SignIn> {
             val settings = { nav.navigate(Connection) }
             if (state.canRestore || state.cleanupRequired) {
-                Page("MediaHub", actions = { TextButton(onClick = settings) { Text("Сервер") } }) {
+                Page("MediaHub", actions = { ActionButton(onClick = settings) { Text("Сервер") } }) {
                     Heading(
                         if (state.cleanupRequired) "Завершаем выход" else "Ваша сессия сохранена",
                         if (state.cleanupRequired) {
@@ -136,7 +137,9 @@ private fun AnonymousNavigation(
                         ProgressButton("Повторить выход", false) { container.scope.launch { container.session.signOut() } }
                     } else {
                         ProgressButton("Повторить подключение", false) { container.scope.launch { container.session.restore() } }
-                        TextButton(onClick = { container.scope.launch { container.session.signOut() } }) { Text("Войти в другой аккаунт") }
+                        ActionButton(
+                            onClick = { container.scope.launch { container.session.signOut() } },
+                        ) { Text("Войти в другой аккаунт") }
                     }
                 }
             } else {
@@ -232,7 +235,7 @@ private fun AuthorizedNavigation(
             }
             composable<Profile> {
                 val vm = viewModel { ProfileViewModel(container.session) }
-                ProfileScreen(vm, user, {
+                ProfileScreen(vm, user, container.appearance, {
                     nav.navigate(Connection)
                 }) { container.scope.launch { container.session.signOut() } }
             }

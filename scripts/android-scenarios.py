@@ -345,7 +345,7 @@ def presentation(ui,email,password,token):
     ui.wait('Продолжить');ui.wait('4 из 26 · осталось 22')
     ui.tap('Обновить');ui.wait('4 из 26 · осталось 22')
     ui.screenshot('20-exam-collection')
-    ui.tap('Профиль');ui.wait('Всё, что любишь, в одной коллекции')
+    ui.tap('Профиль');ui.wait('Настройки приложения')
     assert ui.find(email) is None
     ui.screenshot('07-profile')
     ui.tap('Каталог');ui.wait('Найдите свою историю');ui.screenshot('21-exam-catalog')

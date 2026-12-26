@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.kry4onok.mediahub.client.ui.components.ActionButton
 import io.github.kry4onok.mediahub.client.ui.components.AfterHoursHero
 import io.github.kry4onok.mediahub.client.ui.components.FormField
 import io.github.kry4onok.mediahub.client.ui.components.Heading
@@ -31,7 +31,7 @@ fun AuthScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     var help by remember { mutableStateOf(false) }
     Page("MediaHub") {
-        AfterHoursHero("AFTER HOURS", "Твои фильмы, сериалы и аниме. Твоя следующая любимая история.")
+        AfterHoursHero("Твоя медиатека", "Твои фильмы, сериалы и аниме. Твоя следующая любимая история.")
         Spacer(Modifier.height(8.dp))
         Heading(
             if (state.registering) "Ваша следующая история" else "Рады видеть вас",
@@ -54,13 +54,13 @@ fun AuthScreen(
         state.error?.let { Notice(it, error = true) }
         if (state.recovery == AuthRecovery.NONE) {
             ProgressButton(if (state.registering) "Создать аккаунт" else "Войти", state.pending) { vm.submit() }
-            TextButton(onClick = {
+            ActionButton(onClick = {
                 vm.mode(!state.registering)
             }, enabled = !state.pending) { Text(if (state.registering) "Уже есть аккаунт? Войти" else "Создать аккаунт") }
         } else {
             ProgressButton("Войти с этими данными", state.pending) { vm.loginExisting() }
         }
-        TextButton(onClick = { help = true }, enabled = !state.pending) { Text("Помощь со входом") }
+        ActionButton(onClick = { help = true }, enabled = !state.pending) { Text("Помощь со входом") }
     }
     if (help) {
         AlertDialog(
@@ -68,12 +68,12 @@ fun AuthScreen(
             title = { Text("Помощь со входом") },
             text = { Text("Проверь email и пароль. Если приложение не может подключиться, проверь соединение в настройках.") },
             confirmButton = {
-                TextButton(onClick = {
+                ActionButton(onClick = {
                     help = false
                     settings()
                 }) { Text("Настройки подключения") }
             },
-            dismissButton = { TextButton(onClick = { help = false }) { Text("Закрыть") } },
+            dismissButton = { ActionButton(onClick = { help = false }) { Text("Закрыть") } },
         )
     }
 }

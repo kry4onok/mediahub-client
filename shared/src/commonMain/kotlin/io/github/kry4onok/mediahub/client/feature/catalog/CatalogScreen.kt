@@ -6,12 +6,12 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.kry4onok.mediahub.client.ui.components.ActionButton
 import io.github.kry4onok.mediahub.client.ui.components.AfterHoursHero
 import io.github.kry4onok.mediahub.client.ui.components.ChoiceChips
 import io.github.kry4onok.mediahub.client.ui.components.FormField
@@ -30,11 +30,11 @@ fun CatalogScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.reload() }
     ScreenFrame("Каталог", actions = {
-        TextButton(onClick = vm::reload, enabled = !state.loading && !state.loadingMore) { Text("Обновить") }
+        ActionButton(onClick = vm::reload, enabled = !state.loading && !state.loadingMore) { Text("Обновить") }
     }) { modifier ->
         LazyColumn(modifier.imePadding(), contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item { AfterHoursHero("Найдите свою историю", "Фильмы, сериалы и аниме — ваш следующий вечер начинается здесь") }
-            item { TextButton(onClick = external) { Text("Открыть AniList / TMDB") } }
+            item { ActionButton(onClick = external) { Text("Открыть AniList / TMDB") } }
             item { FormField(state.query, vm::search, "Поиск по названию") }
             item {
                 ChoiceChips(
@@ -55,7 +55,7 @@ fun CatalogScreen(
             if (state.hasMore &&
                 !state.loading
             ) {
-                item { TextButton(onClick = vm::loadMore, enabled = !state.loadingMore) { Text("Показать ещё") } }
+                item { ActionButton(onClick = vm::loadMore, enabled = !state.loadingMore) { Text("Показать ещё") } }
             }
             if (state.loadingMore) item { Loading() }
         }

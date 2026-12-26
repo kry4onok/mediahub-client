@@ -268,6 +268,45 @@ final class MediaHubUITests: XCTestCase {
         waitText(app, "Рады видеть вас")
     }
 
+    func testProfileAppearancePreferencesSurviveRelaunch() throws {
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        launchAnonymous(app)
+        openConnection(app)
+        useServer(app, "http://localhost:8080")
+        login(app)
+        tap(app, "Профиль")
+        waitText(app, "Настройки приложения")
+        XCTAssertFalse(app.staticTexts["Твои истории.\nТвои правила."].firstMatch.exists)
+        tap(app, "Сбросить оформление")
+        selectChip(app, "Светлая", options: ["Системная", "Светлая", "Тёмная"])
+        let largeText = app.switches["Увеличить текст"].firstMatch
+        for _ in 0..<8 {
+            if largeText.exists && largeText.isHittable { break }
+            scrollUp(app)
+        }
+        XCTAssertTrue(largeText.exists && largeText.isHittable)
+        largeText.tap()
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: largeText)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
+        screenshot(app, "profile-ios-light-large-text")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["Профиль"].firstMatch.waitForExistence(timeout: 40))
+        tap(app, "Профиль")
+        XCTAssertTrue(app.buttons["Светлая"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Светлая"].firstMatch.isSelected)
+        XCTAssertEqual(app.switches["Увеличить текст"].firstMatch.value as? String, "1")
+        selectChip(app, "Системная", options: ["Системная", "Светлая", "Тёмная"])
+        tap(app, "Сбросить оформление")
+        XCTAssertTrue(app.buttons["Тёмная"].firstMatch.isSelected)
+        XCTAssertEqual(app.switches["Увеличить текст"].firstMatch.value as? String, "0")
+        tap(app, "Об приложении")
+        waitText(app, "Источники данных")
+        tap(app, "Понятно")
+        for _ in 0..<5 { scrollDown(app) }
+        screenshot(app, "profile-ios-compact-dark")
+    }
+
     func testLiveTmdbMovieAndSeriesSearchImport() throws {
         let token = api("POST", "/api/v1/identity/login", ["email": email, "password": password])["accessToken"] as! String
         let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
@@ -382,7 +421,7 @@ final class MediaHubUITests: XCTestCase {
         waitText(app, "4 из 26 · осталось 22")
         screenshot(app, "after-hours-ios-02-collection")
         tap(app, "Профиль")
-        waitText(app, "Всё, что любишь, в одной коллекции")
+        waitText(app, "Настройки приложения")
         XCTAssertFalse(app.staticTexts[email].firstMatch.exists)
         screenshot(app, "after-hours-ios-05-profile")
         tap(app, "Каталог")
@@ -780,7 +819,7 @@ final class MediaHubUITests: XCTestCase {
         app.launch()
         if app.buttons["Профиль"].waitForExistence(timeout: 15) {
             tap(app, "Профиль")
-            if !app.staticTexts["Твои истории.\nТвои правила."].firstMatch.waitForExistence(timeout: 3) { tap(app, "Профиль") }
+            if !app.staticTexts["Настройки приложения"].firstMatch.waitForExistence(timeout: 3) { tap(app, "Профиль") }
             tap(app, "Выйти из аккаунта")
             if !app.staticTexts["Выйти из аккаунта?"].firstMatch.waitForExistence(timeout: 3), app.buttons["Выйти из аккаунта"].firstMatch.exists {
                 // Repeat only opening the local dialog after observing the unchanged profile.
@@ -907,7 +946,7 @@ final class MediaHubUITests: XCTestCase {
         useServer(app, "http://localhost:18080")
         login(app)
         tap(app, "Профиль")
-        waitText(app, "Твои истории.\nТвои правила.")
+        waitText(app, "Настройки приложения")
         let name = "Network iOS " + String(UUID().uuidString.prefix(6))
         fill(app, "Имя", name)
         let initial = lastProxyEventID()
@@ -1052,7 +1091,7 @@ final class MediaHubUITests: XCTestCase {
         waitText(app, "Здесь пока пусто")
         screenshot(app, "ios-11-library-empty")
         tap(app, "Профиль")
-        waitText(app, "Твои истории.\nТвои правила.")
+        waitText(app, "Настройки приложения")
         let updatedName = "Reader iOS " + String(UUID().uuidString.prefix(6))
         fill(app, "Имя", updatedName)
         tap(app, "Сохранить имя")

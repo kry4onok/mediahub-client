@@ -1,19 +1,21 @@
 package io.github.kry4onok.mediahub.client.feature.library
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import io.github.kry4onok.mediahub.client.ui.components.ActionButton
 import io.github.kry4onok.mediahub.client.ui.components.ChoiceChips
 import io.github.kry4onok.mediahub.client.ui.components.Confirm
 import io.github.kry4onok.mediahub.client.ui.components.FormField
@@ -85,21 +87,23 @@ fun EntryEditorScreen(
                 editable,
                 KeyboardType.Number,
             )
-            TextButton(onClick = { vm.rating("") }, enabled = editable && state.draft.rating.isNotBlank()) { Text("Убрать оценку") }
+            ActionButton(onClick = { vm.rating("") }, enabled = editable && state.draft.rating.isNotBlank()) { Text("Убрать оценку") }
             ProgressButton("Сохранить изменения", state.pending, state.hasChanges && editable) { vm.save() }
             if (!state.hasChanges && !state.pending && state.message == null) Text("Все изменения сохранены")
-            TextButton(
+            ActionButton(
                 onClick = vm::requestDelete,
                 enabled = editable,
+                modifier = Modifier.fillMaxWidth(),
+                destructive = true,
             ) { Text("Удалить из медиатеки") }
         } else if (!state.loading && state.error != null) {
-            TextButton(onClick = { vm.load() }) { Text("Повторить загрузку") }
+            ActionButton(onClick = { vm.load() }) { Text("Повторить загрузку") }
         }
     }
     if (state.deleteDialog) {
         Confirm("Удалить запись?", "Прогресс и личная оценка будут удалены. Произведение останется в каталоге", "Удалить", {
             vm.confirmDelete()
-        }, vm::cancelDelete)
+        }, vm::cancelDelete, destructive = true)
     }
     if (discard) {
         AlertDialog(
@@ -117,7 +121,7 @@ fun EntryEditorScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                ActionButton(onClick = {
                     guard.dismiss()
                     if (!state.uncertain && !state.conflict && !state.missing) {
                         val save = vm.save()
@@ -152,8 +156,8 @@ fun EntryEditorScreen(
             },
             dismissButton = {
                 Column {
-                    TextButton(onClick = { if (guard.confirm()) back() }) { Text("Выйти без сохранения") }
-                    TextButton(onClick = guard::dismiss) { Text("Отмена") }
+                    ActionButton(onClick = { if (guard.confirm()) back() }, destructive = true) { Text("Выйти без сохранения") }
+                    ActionButton(onClick = guard::dismiss) { Text("Отмена") }
                 }
             },
         )
