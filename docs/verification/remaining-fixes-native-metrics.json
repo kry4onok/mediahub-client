@@ -1,0 +1,15 @@
+{
+  "timestamp": "2026-12-26T01:54:24.211774+00:00",
+  "before": {
+    "dlq": [
+      "library.entry-changed.v1.dlq:0:0"
+    ],
+    "consumer": [
+      "GROUP              TOPIC                    PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID                                                        HOST            CLIENT-ID",
+      "catalog-ratings-v1 library.entry-changed.v1 0          74              74              0               consumer-catalog-ratings-v1-1-5a7b5cb4-c0c7-4099-a8ad-c3736d7bc624 /172.28.0.5     consumer-catalog-ratings-v1-1",
+      "catalog-ratings-v1 library.entry-changed.v1 1          70              70              0               consumer-catalog-ratings-v1-1-5a7b5cb4-c0c7-4099-a8ad-c3736d7bc624 /172.28.0.5     consumer-catalog-ratings-v1-1",
+      "catalog-ratings-v1 library.entry-changed.v1 2          65              65              0               consumer-catalog-ratings-v1-1-5a7b5cb4-c0c7-4099-a8ad-c3736d7bc624 /172.28.0.5     consumer-catalog-ratings-v1-1"
+    ],
+    "outbox_pending": 0
+  }
+}

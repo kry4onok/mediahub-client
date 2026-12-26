@@ -3,6 +3,8 @@ package io.github.kry4onok.mediahub.client.feature.library
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.LinearProgressIndicator
@@ -15,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.kry4onok.mediahub.client.ui.components.AfterHoursCover
@@ -26,6 +29,7 @@ import io.github.kry4onok.mediahub.client.ui.components.Notice
 import io.github.kry4onok.mediahub.client.ui.components.ProgressButton
 import io.github.kry4onok.mediahub.client.ui.components.ScreenFrame
 import io.github.kry4onok.mediahub.client.ui.components.libraryStatus
+import io.github.kry4onok.mediahub.client.ui.components.mediaType
 
 @Composable
 fun LibraryScreen(
@@ -79,7 +83,12 @@ fun LibraryScreen(
                     { vm.favoritesOnly(it == "favorites") },
                 )
             }
-            item { TextButton(onClick = { filters = !filters }) { Text(if (filters) "Скрыть фильтры" else "Фильтры") } }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { filters = !filters }) { Text(if (filters) "Скрыть фильтры" else "Фильтры") }
+                    if (!filters) TextButton(onClick = vm::planned) { Text("В планах") }
+                }
+            }
             if (filters) {
                 item {
                     ChoiceChips(
@@ -110,7 +119,7 @@ fun LibraryScreen(
             if (!filters && (state.status != null || state.minimumRating != null || state.type != null)) {
                 item {
                     Text(
-                        "Фильтры: ${state.type ?: "все типы"} · ${state.status?.let(
+                        "Фильтры: ${state.type?.let(::mediaType) ?: "все типы"} · ${state.status?.let(
                             ::libraryStatus,
                         ) ?: "все статусы"} · оценка ${state.minimumRating ?: "любая"}",
                     )

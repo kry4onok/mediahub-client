@@ -12,6 +12,8 @@ SDK = Path.home() / 'Library/Android/sdk'
 ADB = SDK / 'platform-tools/adb'
 CLI = SDK / 'cmdline-tools/latest/bin/android'
 APP = 'io.github.kry4onok.mediahub.client'
+PERMISSION_PACKAGES = {'com.android.permissioncontroller', 'com.google.android.permissioncontroller',
+                       'com.android.packageinstaller', 'com.google.android.packageinstaller'}
 
 
 class Android:
@@ -51,10 +53,46 @@ class Android:
                 append(node, child, package)
         for window in windows:
             package = window.get('package', '')
-            if package == APP or window.get('type') == 'INPUT_METHOD' or 'inputmethod' in package:
+            if package == APP or package in PERMISSION_PACKAGES or window.get('type') == 'INPUT_METHOD' or 'inputmethod' in package:
                 for node in window.get('content', []):
                     append(root, node, package)
         return root
+
+    def ensure_network_permission(self, capture=False):
+        """Handle our local explanation and the actual Android permission window."""
+        for _ in range(12):
+            root = self.tree()
+            # The app explanation remains in the tree behind the modal: the system window wins.
+            node = next((n for n in root.iter('node')
+                         if n.get('package') in PERMISSION_PACKAGES
+                         and (self.text(n) in {'Allow', 'Разрешить', 'While using the app', 'При использовании приложения'}
+                              or str(n.get('resource-id', n.get('id', ''))).endswith('/permission_allow_button'))), None)
+            phase = 'system-dialog'
+            if node is None:
+                explanation = self.find('Разрешить доступ', root=root)
+                if explanation is not None and explanation.get('package') == APP:
+                    node, phase = explanation, 'explanation'
+            if node is None:
+                return
+            if capture:
+                self.screenshot('permission-' + phase)
+            x1,y1,x2,y2 = self.bounds(node)
+            self.adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2))
+            self.steps.append('allow local network: ' + phase)
+            time.sleep(.6)
+        raise AssertionError('Local network permission did not settle')
+
+    def wait_startup(self, timeout=30):
+        end=time.monotonic()+timeout
+        while time.monotonic()<end:
+            root=self.tree()
+            if any(self.find(label,root=root) is not None for label in ['Профиль','Рады видеть вас','Войти в другой аккаунт']):
+                return root
+            if self.find('Разрешить доступ',root=root) is not None or any(n.get('package') in PERMISSION_PACKAGES for n in root.iter('node')):
+                self.ensure_network_permission(capture=True)
+            time.sleep(.3)
+        self.screenshot('startup-failure')
+        raise AssertionError('App did not finish restoring its session')
 
     @staticmethod
     def bounds(node):
@@ -172,3 +210,29 @@ def api(method, path, body=None, token=None, expected=200, origin='http://127.0.
 
 def control(method, path, body=None):
     return api(method, path, body, origin='http://127.0.0.1:18081')
+
+
+def prepare_demo_catalog(origin='http://127.0.0.1:8080'):
+    """Prepare documented snapshot records through REST only if absent; preserve all existing data."""
+    expected=json.loads((Path(__file__).resolve().parents[1]/'tools/demo-catalog.json').read_text())
+    existing=[]
+    offset=0
+    while True:
+        page=api('GET','/api/v1/catalog/items?limit=100&offset='+str(offset),origin=origin)
+        existing.extend(page)
+        if len(page)<100: break
+        offset+=len(page)
+    def reference(item):
+        return item['provider'],item['type'],item['externalId'].split(':')[-1]
+    known={reference(item) for item in existing}
+    missing=[item for item in expected if reference(item) not in known]
+    if not missing: return
+    import uuid
+    email='catalog-setup-'+uuid.uuid4().hex+'@example.com'
+    password=uuid.uuid4().hex
+    api('POST','/api/v1/identity/register',dict(email=email,password=password,displayName='Catalog setup'),expected=201,origin=origin)
+    token=api('POST','/api/v1/identity/login',dict(email=email,password=password),origin=origin)['accessToken']
+    for item in missing:
+        payload={key:value for key,value in item.items() if key not in {'source','episodesSource'}}
+        api('POST','/api/v1/catalog/items',payload,token=token,expected=[201,409],origin=origin)
+    print('Prepared missing catalogue snapshot records through real REST',flush=True)

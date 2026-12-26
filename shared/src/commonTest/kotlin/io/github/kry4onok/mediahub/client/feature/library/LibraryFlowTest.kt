@@ -97,6 +97,86 @@ class LibraryFlowTest {
         suspend fun login() = session.authRepository().login("reader@example.com", "password123")
     }
 
+    @Test fun editingExternalQueryInvalidatesResultsAndOldImportAction() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            var imports = 0
+            fixture.handler = { request ->
+                if (request.method == HttpMethod.Post) {
+                    imports++
+                    json(Json.encodeToString(media))
+                } else {
+                    json("""[{"provider":"ANILIST","externalId":"1","type":"ANIME","title":"Cowboy Bebop","totalUnits":26}]""")
+                }
+            }
+            val vm =
+                io.github.kry4onok.mediahub.client.feature.catalog
+                    .ExternalCatalogViewModel(fixture.catalog, backgroundScope)
+            vm.query("Cowboy")
+            vm.search()
+            runCurrent()
+            val old =
+                vm.state.value.items
+                    .single()
+            vm.query("Frieren")
+            assertTrue(
+                vm.state.value.items
+                    .isEmpty(),
+            )
+            assertFalse(vm.state.value.searched)
+            vm.importMedia(old)
+            runCurrent()
+            assertEquals(0, imports)
+        }
+
+    @Test fun invalidExternalQueryClearsValidationWhenEdited() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            val vm =
+                io.github.kry4onok.mediahub.client.feature.catalog
+                    .ExternalCatalogViewModel(fixture.catalog, backgroundScope)
+            vm.query("x")
+            vm.search()
+            assertNotNull(vm.state.value.queryError)
+            assertNull(vm.state.value.error)
+            vm.query("Cowboy")
+            assertNull(vm.state.value.error)
+            assertNull(vm.state.value.queryError)
+            assertFalse(vm.state.value.searched)
+        }
+
+    @Test fun plannedShortcutResetsConflictingFiltersAndLoadsPlannedEntries() =
+        runTest {
+            val fixture = Fixture()
+            fixture.login()
+            fixture.handler = { request ->
+                if (request.url.encodedPath == "/api/v1/library/items") {
+                    assertEquals("PLANNED", request.url.parameters["status"])
+                    json(Json.encodeToString(listOf(entry)))
+                } else {
+                    json(Json.encodeToString(media))
+                }
+            }
+            val vm = LibraryViewModel(fixture.library, fixture.catalog, backgroundScope)
+            vm.favoritesOnly(true)
+            vm.type("MOVIE")
+            vm.minimumRating(9)
+            vm.planned()
+            runCurrent()
+            assertFalse(vm.state.value.favoritesOnly)
+            assertNull(vm.state.value.type)
+            assertNull(vm.state.value.minimumRating)
+            assertEquals("PLANNED", vm.state.value.status)
+            assertEquals(
+                "e1",
+                vm.state.value.rows
+                    .single()
+                    .entry.id,
+            )
+        }
+
     @Test fun externalSearchAndImportUseServerMetadataAndPreventDoubleImport() =
         runTest {
             val fixture = Fixture()

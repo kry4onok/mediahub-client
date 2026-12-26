@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 import time
 import uuid
-from android_ui import Android, APP, api, control
+import urllib.parse
+from android_ui import Android, APP, api, control, prepare_demo_catalog
 
 STATUSES = [('В планах', 'PLANNED'), ('Смотрю', 'IN_PROGRESS'), ('На паузе', 'ON_HOLD'),
             ('Завершено', 'COMPLETED'), ('Брошено', 'DROPPED')]
@@ -65,6 +66,8 @@ def anonymous(ui):
     ui.adb('shell','am','force-stop',APP)
     ui.adb('shell','am','start','-n',APP+'/.MainActivity')
     time.sleep(2)
+    ui.ensure_network_permission(capture=True)
+    ui.wait_startup()
     if ui.find('Профиль') is not None:
         ui.tap('Профиль'); ui.tap('Выйти из аккаунта'); ui.tap('Выйти')
     if ui.find('Войти в другой аккаунт') is not None:
@@ -274,6 +277,61 @@ def accessibility(ui):
         ui.adb('shell','settings','put','system','font_scale',previous)
 
 
+def usability(ui,email,password,token):
+    media=next(m for m in api('GET','/api/v1/catalog/items?query=Interstellar') if m['type']=='MOVIE')
+    api('POST','/api/v1/library/items',dict(mediaId=media['id']),token=token,expected=201)
+    anonymous(ui)
+    ui.tap('Помощь со входом');ui.tap('Настройки подключения');origin(ui,'http://10.0.2.2:8080')
+    login(ui,email,password)
+    ui.tap('В планах');reveal(ui,media['title'])
+    ui.wait('Фильтры: все типы · В планах · оценка любая')
+    ui.screenshot('23-plans-shortcut')
+    ui.tap('Фильтры');chip(ui,'Аниме',['Все типы','Аниме','Сериалы','Фильмы']);ui.tap('Скрыть фильтры')
+    ui.wait('Фильтры: Аниме · В планах · оценка любая')
+    ui.screenshot('24-readable-filter')
+    ui.tap('Фильтры');ui.tap('Сбросить фильтры')
+    ui.tap('Каталог');ui.tap('Открыть AniList / TMDB')
+    ui.fill('Название для внешнего поиска','Cowboy');ui.tap('Найти во внешнем каталоге')
+    try:
+        ui.wait('Импортировать Cowboy Bebop',timeout=12)
+    except AssertionError:
+        assert ui.find('Внешний каталог',contains=True) is not None, 'Read retry requires an observed provider error'
+        ui.screenshot('provider-read-error')
+        ui.tap('Найти во внешнем каталоге');ui.wait('Импортировать Cowboy Bebop',timeout=25)
+    ui.fill('Название для внешнего поиска','Frieren')
+    assert ui.find('Импортировать Cowboy Bebop') is None
+    ui.fill('Название для внешнего поиска','x');ui.tap('Найти во внешнем каталоге')
+    reveal(ui,'Введите от 2 до 100 символов',contains=True)
+    assert ui.find('Импортировать Cowboy Bebop') is None
+    ui.fill('Название для внешнего поиска','Cowboy')
+    assert ui.find('Введите от 2 до 100 символов') is None
+    ui.screenshot('25-external-query-reset')
+    ui.tap('Назад');ui.tap('Профиль');ui.tap('Выйти из аккаунта');ui.tap('Выйти')
+
+
+
+def tmdb(ui,email,password,token):
+    """Real movie and TV searches/imports through the native UI and configured backend."""
+    anonymous(ui)
+    ui.tap('Помощь со входом');ui.tap('Настройки подключения');origin(ui,'http://10.0.2.2:8080')
+    login(ui,email,password)
+    ui.tap('Каталог');ui.tap('Открыть AniList / TMDB')
+    options=['Аниме / AniList','Фильмы / TMDB','Сериалы / TMDB']
+    for kind,label,query in [('MOVIE',options[1],'Arrival'),('SERIES',options[2],'Severance')]:
+        results=api('GET','/api/v1/catalog/external/TMDB?query='+query+'&type='+kind,token=token)
+        expected=results[0]
+        chip(ui,label,options)
+        ui.fill('Название для внешнего поиска',query);ui.tap('Найти во внешнем каталоге')
+        reveal(ui,'Импортировать '+expected['title']);ui.screenshot('tmdb-'+kind.lower()+'-search')
+        ui.tap('Импортировать '+expected['title']);ui.wait('Открыть импортированную историю',timeout=25)
+        saved=next(m for m in api('GET','/api/v1/catalog/items?query='+urllib.parse.quote(expected['title']))
+                   if m['provider']=='TMDB' and m['type']==kind and m['externalId'].split(':')[-1]==expected['externalId'].split(':')[-1])
+        assert saved['totalUnits']==1 if kind=='MOVIE' else saved['totalUnits']>0
+        ui.tap('Открыть импортированную историю');reveal(ui,saved['title'])
+        ui.screenshot('tmdb-'+kind.lower()+'-detail');ui.tap('Назад')
+    ui.tap('Назад');ui.tap('Профиль');ui.tap('Выйти из аккаунта');ui.tap('Выйти')
+
+
 def presentation(ui,email,password,token):
     """The same server account and progress previously saved by the native iOS exam scenario."""
     profile=api('GET','/api/v1/identity/me',token=token)
@@ -295,18 +353,32 @@ def presentation(ui,email,password,token):
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('scenario',choices=['extended','recovery','accessibility','metadata','quick','presentation'])
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('scenario',choices=['extended','recovery','accessibility','metadata','quick','presentation','permission','usability','tmdb'])
     p.add_argument('--serial',default='emulator-5556');p.add_argument('--output',type=Path,default=Path('screens/after-hours/android'))
     args=p.parse_args()
     if not args.serial.startswith('emulator-'):p.error('Requires the dedicated emulator')
     ui=Android(args.serial,args.output)
     try:
-        if args.scenario=='accessibility':accessibility(ui)
+        prepare_demo_catalog()
+        if args.scenario=='permission':
+            ui.adb('shell','am','force-stop',APP)
+            ui.adb('shell','pm','revoke',APP,'android.permission.ACCESS_LOCAL_NETWORK')
+            ui.adb('shell','pm','clear-permission-flags',APP,'android.permission.ACCESS_LOCAL_NETWORK','user-set','user-fixed')
+            anonymous(ui)
+            permissions=ui.adb('shell','dumpsys','package',APP).decode()
+            assert 'android.permission.ACCESS_LOCAL_NETWORK: granted=true' in permissions
+            assert any('system-dialog' in step for step in ui.steps)
+            ui.screenshot('22-network-permission-granted')
+        elif args.scenario=='accessibility':accessibility(ui)
         else:
             email='reader@mediahub.app' if args.scenario=='presentation' else 'android-'+args.scenario+'-'+uuid.uuid4().hex+'@example.com';password='MediaHub_UI_2026!'
             api('POST','/api/v1/identity/register',dict(email=email,password=password,displayName='Android '+args.scenario),expected=[201,409] if args.scenario=='presentation' else 201)
             token=api('POST','/api/v1/identity/login',dict(email=email,password=password))['accessToken']
-            if args.scenario=='presentation':
+            if args.scenario=='tmdb':
+                tmdb(ui,email,password,token)
+            elif args.scenario=='usability':
+                usability(ui,email,password,token)
+            elif args.scenario=='presentation':
                 presentation(ui,email,password,token)
             elif args.scenario in ['metadata', 'quick']:
                 review_regression(ui, email, password, token, quick=args.scenario=='quick')

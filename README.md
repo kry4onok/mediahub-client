@@ -12,7 +12,9 @@ Backend: [mediahub-server](https://github.com/kry4onok/mediahub-server). В се
 
 Актуальная проверка редизайна: [прогоны и ограничения](docs/verification/2026-12-23-after-hours.md), [настоящие Android/iOS-снимки](screens/after-hours/README.md). Результаты предыдущей версии приведены ниже отдельно.
 
-Финальная проверка 25 декабря: 53 host + 53 Native/Keychain теста, 2 Android Keystore теста, 12 разных iOS UI-сценариев и 7 Android сценариев прошли. Проверялись настоящий REST, сохранение после обновления, конфликты версий, потеря ответа, шрифт и клавиатура. Подробности и известные небольшие замечания — в [финальном отчёте](docs/verification/2026-12-25-final-review.md). [Порядок показа на экзамене](https://github.com/kry4onok/mediahub-server/blob/features/lab-4/docs/exam-demo.md).
+Проверка оставшихся замечаний 26 декабря: 56 host + 56 Native/Keychain тестов; Android и iOS сценарии поиска, фильтров и профиля повторно пройдены; живые AniList и TMDB (фильм + сериал) проверены через backend и native UI. [Исправления и результаты](docs/verification/2026-12-26-remaining-fixes.md), [новые реальные снимки](screens/remaining-fixes/README.md).
+
+Историческая проверка 25 декабря: 53 host + 53 Native/Keychain теста, 2 Android Keystore теста, 12 разных iOS UI-сценариев и 7 Android сценариев прошли. Проверялись настоящий REST, сохранение после обновления, конфликты версий, потеря ответа, шрифт и клавиатура. Результаты этой версии и замечания на тот момент — в [историческом отчёте](docs/verification/2026-12-25-final-review.md). [Порядок показа на экзамене](https://github.com/kry4onok/mediahub-server/blob/features/lab-4/docs/exam-demo.md).
 
 ## Подготовка
 

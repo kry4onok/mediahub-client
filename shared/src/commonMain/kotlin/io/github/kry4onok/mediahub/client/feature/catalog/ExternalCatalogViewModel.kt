@@ -18,6 +18,7 @@ data class ExternalCatalogState(
     val searched: Boolean = false,
     val items: List<ExternalMediaDto> = emptyList(),
     val error: String? = null,
+    val queryError: String? = null,
     val importedId: String? = null,
 )
 
@@ -30,7 +31,10 @@ class ExternalCatalogViewModel(
     val state = mutable.asStateFlow()
 
     fun query(value: String) {
-        if (!state.value.pending) mutable.value = state.value.copy(query = value, importedId = null)
+        if (!state.value.pending) {
+            mutable.value =
+                state.value.copy(query = value, importedId = null, items = emptyList(), searched = false, error = null, queryError = null)
+        }
     }
 
     fun type(value: String?) {
@@ -47,10 +51,17 @@ class ExternalCatalogViewModel(
         if (state.value.pending) return
         val before = state.value
         if (before.query.trim().length !in 2..100) {
-            mutable.value = before.copy(error = "Введите от 2 до 100 символов")
+            mutable.value =
+                before.copy(
+                    error = null,
+                    queryError = "Введите от 2 до 100 символов",
+                    items = emptyList(),
+                    searched = false,
+                    importedId = null,
+                )
             return
         }
-        mutable.value = before.copy(pending = true, items = emptyList(), error = null, importedId = null)
+        mutable.value = before.copy(pending = true, items = emptyList(), error = null, queryError = null, importedId = null)
         work.launch {
             try {
                 val items = catalog.externalSearch(before.provider, before.query.trim(), before.type)

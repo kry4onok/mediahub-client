@@ -32,7 +32,7 @@ fun ExternalCatalogScreen(
             vm::type,
             enabled = !state.pending,
         )
-        FormField(state.query, vm::query, "Название для внешнего поиска", enabled = !state.pending)
+        FormField(state.query, vm::query, "Название для внешнего поиска", error = state.queryError, enabled = !state.pending)
         ProgressButton("Найти во внешнем каталоге", state.pending) { vm.search() }
         state.error?.let { Notice(it, true) }
         if (state.searched && state.items.isEmpty() && !state.pending && state.error == null) {

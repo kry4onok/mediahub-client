@@ -65,6 +65,11 @@ class LibraryViewModel(
         reload()
     }
 
+    fun planned() {
+        mutable.update { it.copy(favoritesOnly = false, status = "PLANNED", type = null, minimumRating = null) }
+        reload()
+    }
+
     fun reset() {
         mutable.update { it.copy(status = null, minimumRating = null, type = null, favoritesOnly = false) }
         reload()

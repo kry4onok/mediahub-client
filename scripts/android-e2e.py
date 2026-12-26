@@ -8,7 +8,7 @@ import time
 import uuid
 import xml.etree.ElementTree as ET
 
-from android_ui import Android, APP, api
+from android_ui import Android, APP, api, prepare_demo_catalog
 
 
 def main():
@@ -23,6 +23,7 @@ def main():
         return
     if not args.serial.startswith('emulator-'):
         parser.error('Use the dedicated emulator; this scenario creates disposable local accounts')
+    prepare_demo_catalog()
     email = 'artem.' + uuid.uuid4().hex[:6] + '@mediahub.app'
     password = 'MediaHub_UI_2026!'
     def cowboy():
@@ -35,9 +36,8 @@ def main():
         ui.adb('shell', 'am', 'force-stop', APP)
         ui.adb('shell', 'am', 'start', '-n', APP + '/.MainActivity')
         time.sleep(2)
-        for label in ['Allow', 'Разрешить']:
-            if ui.find(label) is not None:
-                ui.tap(label)
+        ui.ensure_network_permission(capture=True)
+        ui.wait_startup()
         if ui.find('Профиль') is not None:
             ui.tap('Профиль'); ui.tap('Выйти из аккаунта'); ui.tap('Выйти')
         if ui.find('Войти в другой аккаунт') is not None:

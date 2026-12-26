@@ -208,6 +208,22 @@ final class MediaHubUITests: XCTestCase {
         return result
     }
 
+    private func proxyEvents(after id: Int, in events: [[String: Any]]) -> [[String: Any]] {
+        events.filter { ($0["id"] as? Int ?? 0) > id }
+    }
+
+    private func lastProxyEventID() -> Int {
+        let events = control("GET", "/state")["events"] as? [[String: Any]] ?? []
+        return events.compactMap { $0["id"] as? Int }.max() ?? 0
+    }
+
+    func testProxyEventCursorSurvivesRollingBuffer() {
+        let rolling = (6...205).map { ["id": $0, "method": "PATCH"] as [String: Any] }
+        XCTAssertEqual(proxyEvents(after: 201, in: rolling).count, 4)
+        XCTAssertEqual(proxyEvents(after: 5, in: rolling).count, 200)
+        XCTAssertEqual(proxyEvents(after: 205, in: rolling).count, 0)
+    }
+
     private func openConnection(_ app: XCUIApplication) {
         tap(app, "Помощь со входом")
         if !app.buttons["Настройки подключения"].firstMatch.waitForExistence(timeout: 3), app.buttons["Помощь со входом"].firstMatch.exists {
@@ -250,6 +266,93 @@ final class MediaHubUITests: XCTestCase {
         waitText(app, "Сменить сервер?")
         tap(app, "Сменить сервер")
         waitText(app, "Рады видеть вас")
+    }
+
+    func testLiveTmdbMovieAndSeriesSearchImport() throws {
+        let token = api("POST", "/api/v1/identity/login", ["email": email, "password": password])["accessToken"] as! String
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        launchAnonymous(app)
+        openConnection(app)
+        useServer(app, "http://localhost:8080")
+        login(app)
+        tap(app, "Открыть AniList / TMDB")
+        let options = ["Аниме / AniList", "Фильмы / TMDB", "Сериалы / TMDB"]
+        for (kind, label, query) in [("MOVIE", options[1], "Arrival"), ("SERIES", options[2], "Severance")] {
+            let results = apiValue("GET", "/api/v1/catalog/external/TMDB?query=" + query + "&type=" + kind, token: token) as! [[String: Any]]
+            let expected = results.first!
+            let title = expected["title"] as! String
+            let externalID = expected["externalId"] as! String
+            selectChip(app, label, options: options)
+            fill(app, "Название для внешнего поиска", query)
+            tap(app, "Найти во внешнем каталоге")
+            let importLabel = "Импортировать " + title
+            XCTAssertTrue(app.buttons[importLabel].firstMatch.waitForExistence(timeout: 25))
+            revealText(app, title)
+            screenshot(app, "tmdb-ios-" + kind.lowercased() + "-search")
+            tap(app, importLabel)
+            waitText(app, "История уже в каталоге. Теперь можно добавить прогресс или избранное", timeout: 25)
+            let encodedTitle = title.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
+            let saved = (apiValue("GET", "/api/v1/catalog/items?query=" + encodedTitle) as! [[String: Any]]).first {
+                $0["provider"] as? String == "TMDB" && $0["type"] as? String == kind && ($0["externalId"] as? String)?.split(separator: ":").last == externalID.split(separator: ":").last
+            }!
+            tap(app, "Открыть импортированную историю")
+            waitText(app, saved["title"] as! String)
+            screenshot(app, "tmdb-ios-" + kind.lowercased() + "-detail")
+            if kind == "MOVIE" { XCTAssertEqual(saved["totalUnits"] as? Int, 1) }
+            else { XCTAssertGreaterThan(saved["totalUnits"] as! Int, 0) }
+            tap(app, "Назад")
+        }
+        tap(app, "Назад")
+        tap(app, "Коллекция")
+    }
+
+    func testExternalSearchInvalidationAndPlansShortcut() throws {
+        let token = api("POST", "/api/v1/identity/login", ["email": email, "password": password])["accessToken"] as! String
+        let movies = apiValue("GET", "/api/v1/catalog/items?query=Interstellar") as! [[String: Any]]
+        let id = movies.first!["id"] as! String
+        var entry = api("GET", "/api/v1/library/items/by-media/" + id, token: token, statuses: [200, 404])
+        if entry["id"] == nil { entry = api("POST", "/api/v1/library/items", ["mediaId": id], token: token, statuses: [201]) }
+        _ = api("PATCH", "/api/v1/library/items/" + (entry["id"] as! String), ["version": entry["version"]!, "status": "PLANNED", "progress": 0], token: token)
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        launchAnonymous(app)
+        openConnection(app)
+        useServer(app, "http://localhost:8080")
+        login(app)
+        tap(app, "Коллекция")
+        tap(app, "В планах")
+        waitText(app, "Фильтры: все типы · В планах · оценка любая")
+        screenshot(app, "remaining-ios-01-plans-shortcut")
+        tap(app, "Фильтры")
+        tap(app, "Аниме")
+        tap(app, "Скрыть фильтры")
+        waitText(app, "Фильтры: Аниме · В планах · оценка любая")
+        screenshot(app, "remaining-ios-02-readable-filter")
+        tap(app, "Фильтры")
+        tap(app, "Сбросить фильтры")
+        tap(app, "Каталог")
+        tap(app, "Открыть AniList / TMDB")
+        fill(app, "Название для внешнего поиска", "Cowboy")
+        tap(app, "Найти во внешнем каталоге")
+        let importCowboy = app.buttons["Импортировать Cowboy Bebop"].firstMatch
+        if !importCowboy.waitForExistence(timeout: 12) {
+            let providerError = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Внешний каталог")).firstMatch
+            XCTAssertTrue(providerError.exists, "Only an observed finite provider error permits explicitly repeating this read")
+            XCTAssertEqual(field(app, "Название для внешнего поиска").value as? String, "Cowboy")
+            screenshot(app, "remaining-ios-provider-read-error")
+            tap(app, "Найти во внешнем каталоге")
+        }
+        XCTAssertTrue(importCowboy.waitForExistence(timeout: 25))
+        fill(app, "Название для внешнего поиска", "Frieren")
+        XCTAssertFalse(app.buttons["Импортировать Cowboy Bebop"].firstMatch.exists)
+        fill(app, "Название для внешнего поиска", "x")
+        tap(app, "Найти во внешнем каталоге")
+        waitText(app, "Введите от 2 до 100 символов")
+        XCTAssertFalse(app.buttons["Импортировать Cowboy Bebop"].firstMatch.exists)
+        fill(app, "Название для внешнего поиска", "Cowboy")
+        XCTAssertFalse(app.staticTexts["Введите от 2 до 100 символов"].firstMatch.exists)
+        screenshot(app, "remaining-ios-03-external-query-reset")
+        tap(app, "Назад")
+        tap(app, "Коллекция")
     }
 
     /// Prepares readable exam data through the real API and leaves the app signed in.
@@ -723,7 +826,7 @@ final class MediaHubUITests: XCTestCase {
         let path = events.compactMap { $0["path"] as? String }.last { $0.hasPrefix("/api/v1/library/items/") && !$0.contains("by-media") }!
         let base = api("GET", path, token: token)
         _ = api("PATCH", path, ["version": base["version"]!, "status": "IN_PROGRESS", "progress": 4], token: token)
-        let before = events.count
+        let before = events.compactMap { $0["id"] as? Int }.max() ?? 0
         tap(app, "Сохранить изменения")
         waitText(app, "Кто-то изменил запись. Загрузите актуальную версию — ваш ввод сохранится")
         screenshot(app, "ios-25-version-conflict")
@@ -734,11 +837,11 @@ final class MediaHubUITests: XCTestCase {
         XCTAssertEqual(field(app, "Просмотрено частей").value as? String, "4")
         screenshot(app, "ios-26-conflict-rebased-draft")
         let checked = control("GET", "/state")["events"] as? [[String: Any]] ?? []
-        XCTAssertEqual(checked.dropFirst(before).filter { $0["method"] as? String == "PATCH" }.count, 1)
+        XCTAssertEqual(proxyEvents(after: before, in: checked).filter { $0["method"] as? String == "PATCH" }.count, 1)
         tap(app, "Сохранить изменения")
         waitText(app, "Изменения сохранены")
         let after = control("GET", "/state")["events"] as? [[String: Any]] ?? []
-        XCTAssertEqual(after.dropFirst(before).filter { $0["method"] as? String == "PATCH" }.count, 2)
+        XCTAssertEqual(proxyEvents(after: before, in: after).filter { $0["method"] as? String == "PATCH" }.count, 2)
         let fresh = api("GET", path, token: token)
         XCTAssertEqual(fresh["progress"] as? Int, 4)
         XCTAssertEqual(fresh["rating"] as? Int, 8)
@@ -776,7 +879,7 @@ final class MediaHubUITests: XCTestCase {
         fill(app, "Имя", "Recovery iOS")
         fill(app, "Email", newEmail)
         fill(app, "Пароль", password)
-        let initial = (control("GET", "/state")["events"] as? [[String: Any]] ?? []).count
+        let initial = lastProxyEventID()
         _ = control("POST", "/rule", ["mode": "slow-drop", "method": "POST", "path": "/api/v1/identity/register", "delay": 8])
         tap(app, "Создать аккаунт")
         waitText(app, "Ответ о регистрации потерян. Попробуйте войти с этими данными", timeout: 25)
@@ -786,11 +889,11 @@ final class MediaHubUITests: XCTestCase {
         XCTAssertEqual(app.textViews["Имя"].firstMatch.value as? String, "Recovery iOS")
         screenshot(app, "ios-28-registration-recovery")
         let before = control("GET", "/state")["events"] as? [[String: Any]] ?? []
-        XCTAssertEqual(before.dropFirst(initial).filter { ($0["path"] as? String) == "/api/v1/identity/register" }.count, 1)
+        XCTAssertEqual(proxyEvents(after: initial, in: before).filter { ($0["path"] as? String) == "/api/v1/identity/register" }.count, 1)
         tap(app, "Создать аккаунт")
         openCatalog(app)
         let after = control("GET", "/state")["events"] as? [[String: Any]] ?? []
-        XCTAssertEqual(after.dropFirst(initial).filter { ($0["path"] as? String) == "/api/v1/identity/register" }.count, 2)
+        XCTAssertEqual(proxyEvents(after: initial, in: after).filter { ($0["path"] as? String) == "/api/v1/identity/register" }.count, 2)
         tap(app, "Профиль")
         tap(app, "Настройки подключения")
         useServer(app, "http://localhost:8080")
@@ -807,7 +910,7 @@ final class MediaHubUITests: XCTestCase {
         waitText(app, "Твои истории.\nТвои правила.")
         let name = "Network iOS " + String(UUID().uuidString.prefix(6))
         fill(app, "Имя", name)
-        let initial = (control("GET", "/state")["events"] as? [[String: Any]] ?? []).count
+        let initial = lastProxyEventID()
         _ = control("POST", "/rule", ["mode": "slow-drop", "method": "PATCH", "path": "/api/v1/identity/me", "delay": 8])
         // Two real rapid taps while the first write is deliberately slow must produce one PATCH.
         app.buttons["Сохранить имя"].doubleTap()
@@ -816,7 +919,7 @@ final class MediaHubUITests: XCTestCase {
         screenshot(app, "ios-16-network-error-draft")
         XCTAssertEqual(app.textViews["Имя"].firstMatch.value as? String, name)
         let events = control("GET", "/state")["events"] as? [[String: Any]] ?? []
-        XCTAssertEqual(events.dropFirst(initial).filter { $0["method"] as? String == "PATCH" }.count, 1)
+        XCTAssertEqual(proxyEvents(after: initial, in: events).filter { $0["method"] as? String == "PATCH" }.count, 1)
         tap(app, "Проверить изменения")
         let message = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "На сервере:")).firstMatch
         XCTAssertTrue(message.waitForExistence(timeout: 20))
@@ -825,7 +928,7 @@ final class MediaHubUITests: XCTestCase {
         waitText(app, "Имя сохранено")
         let committedName = "Lost iOS " + String(UUID().uuidString.prefix(6))
         fill(app, "Имя", committedName)
-        let before = (control("GET", "/state")["events"] as? [[String: Any]] ?? []).count
+        let before = lastProxyEventID()
         _ = control("POST", "/rule", ["mode": "drop-response", "method": "PATCH", "path": "/api/v1/identity/me"])
         tap(app, "Сохранить имя")
         waitText(app, "Ответ о сохранении потерян. Сначала проверим имя на сервере")
@@ -834,7 +937,7 @@ final class MediaHubUITests: XCTestCase {
         waitText(app, "Сервер подтвердил сохранённое имя")
         screenshot(app, "ios-19-response-recovered")
         let after = control("GET", "/state")["events"] as? [[String: Any]] ?? []
-        XCTAssertEqual(after.dropFirst(before).filter { $0["method"] as? String == "PATCH" }.count, 1)
+        XCTAssertEqual(proxyEvents(after: before, in: after).filter { $0["method"] as? String == "PATCH" }.count, 1)
         XCTAssertEqual(app.textViews["Имя"].firstMatch.value as? String, committedName)
         tap(app, "Настройки подключения")
         useServer(app, "http://localhost:8080")

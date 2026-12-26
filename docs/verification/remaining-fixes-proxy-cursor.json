@@ -1,0 +1,61 @@
+{
+  "buffer_size": 200,
+  "starting_id": 205,
+  "last_id": 211,
+  "events_after_cursor": [
+    {
+      "id": 206,
+      "method": "POST",
+      "path": "/api/v1/identity/register",
+      "mode": "slow-drop",
+      "forwarded": false,
+      "active": false
+    },
+    {
+      "id": 207,
+      "method": "POST",
+      "path": "/api/v1/identity/login",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 401
+    },
+    {
+      "id": 208,
+      "method": "POST",
+      "path": "/api/v1/identity/register",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 201
+    },
+    {
+      "id": 209,
+      "method": "POST",
+      "path": "/api/v1/identity/login",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 210,
+      "method": "GET",
+      "path": "/api/v1/library/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    },
+    {
+      "id": 211,
+      "method": "GET",
+      "path": "/api/v1/catalog/items",
+      "mode": "pass",
+      "forwarded": true,
+      "active": false,
+      "status": 200
+    }
+  ],
+  "registration_requests": 2
+}

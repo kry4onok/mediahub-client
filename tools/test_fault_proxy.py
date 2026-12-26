@@ -8,7 +8,7 @@ import unittest
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from fault_proxy import make_servers
+from fault_proxy import make_servers, State
 
 
 @contextmanager
@@ -73,6 +73,19 @@ class FaultProxyTest(unittest.TestCase):
             return response.status, response.read()
         finally:
             connection.close()
+
+    def test_event_ids_survive_buffer_rotation(self):
+        state=State()
+        for _ in range(201):
+            _,event=state.begin('PATCH','/items')
+            state.update(event,active=False)
+        cursor=max(event['id'] for event in state.snapshot()['events'])
+        for _ in range(4):
+            _,event=state.begin('PATCH','/items')
+            state.update(event,active=False)
+        events=state.snapshot()['events']
+        self.assertEqual(len(events),200)
+        self.assertEqual([event['id'] for event in events if event['id']>cursor],[202,203,204,205])
 
     def test_passes_real_body_authorization_and_status(self):
         self.assertEqual(self.post('/items?q=a%20b'), (201, b'{"value":42}'))
