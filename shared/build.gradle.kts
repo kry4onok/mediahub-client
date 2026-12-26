@@ -28,6 +28,7 @@ kotlin {
         it.binaries.framework {
             baseName = "MediaHubShared"
             isStatic = true
+            export(libs.calf.ui)
         }
     }
     simulator.testRuns.configureEach {
@@ -40,6 +41,7 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
+            api(libs.calf.ui)
             implementation(libs.ktor.core)
             implementation(libs.ktor.json)
             implementation(libs.ktor.serialization)

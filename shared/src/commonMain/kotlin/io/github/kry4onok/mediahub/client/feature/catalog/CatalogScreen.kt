@@ -19,7 +19,9 @@ import io.github.kry4onok.mediahub.client.ui.components.Heading
 import io.github.kry4onok.mediahub.client.ui.components.Loading
 import io.github.kry4onok.mediahub.client.ui.components.MediaCard
 import io.github.kry4onok.mediahub.client.ui.components.Notice
+import io.github.kry4onok.mediahub.client.ui.components.ScreenAction
 import io.github.kry4onok.mediahub.client.ui.components.ScreenFrame
+import io.github.kry4onok.mediahub.client.ui.isAppleUI
 
 @Composable
 fun CatalogScreen(
@@ -29,12 +31,19 @@ fun CatalogScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.reload() }
-    ScreenFrame("Каталог", actions = {
+    ScreenFrame("Каталог", toolbarActions = listOf(ScreenAction("Обновить", !state.loading && !state.loadingMore, vm::reload)), actions = {
         ActionButton(onClick = vm::reload, enabled = !state.loading && !state.loadingMore) { Text("Обновить") }
     }) { modifier ->
         LazyColumn(modifier.imePadding(), contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item { AfterHoursHero("Найдите свою историю", "Фильмы, сериалы и аниме — ваш следующий вечер начинается здесь") }
-            item { ActionButton(onClick = external) { Text("Открыть AniList / TMDB") } }
+            if (!isAppleUI) {
+                item {
+                    AfterHoursHero(
+                        "Найдите свою историю",
+                        "Фильмы, сериалы и аниме — ваш следующий вечер начинается здесь",
+                    )
+                }
+            }
+            item { ActionButton(onClick = external) { Text(if (isAppleUI) "Найти новое произведение" else "Открыть AniList / TMDB") } }
             item { FormField(state.query, vm::search, "Поиск по названию") }
             item {
                 ChoiceChips(

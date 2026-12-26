@@ -232,11 +232,11 @@ final class MediaHubUITests: XCTestCase {
     private func openCatalog(_ app: XCUIApplication) {
         XCTAssertTrue(app.buttons["Каталог"].firstMatch.waitForExistence(timeout: 40))
         tap(app, "Каталог")
-        waitText(app, "Найдите свою историю")
+        XCTAssertTrue(field(app, "Поиск по названию").waitForExistence(timeout: 20))
     }
 
     private func login(_ app: XCUIApplication) {
-        waitText(app, "Рады видеть вас", timeout: 40)
+        waitText(app, "Вход в MediaHub", timeout: 40)
         fill(app, "Email", email)
         fill(app, "Пароль", password)
         tap(app, "Войти")
@@ -254,14 +254,14 @@ final class MediaHubUITests: XCTestCase {
         let address = app.textViews.matching(NSPredicate(format: "label BEGINSWITH %@", "Адрес сервера")).firstMatch
         if address.value as? String == origin {
             tap(app, "Назад")
-            waitText(app, "Рады видеть вас")
+            waitText(app, "Вход в MediaHub")
             return
         }
         fill(app, "Адрес сервера", origin)
         tap(app, "Использовать этот сервер")
         waitText(app, "Сменить сервер?")
         tap(app, "Сменить сервер")
-        waitText(app, "Рады видеть вас")
+        waitText(app, "Вход в MediaHub")
     }
 
     func testProfileAppearancePreferencesSurviveRelaunch() throws {
@@ -280,9 +280,13 @@ final class MediaHubUITests: XCTestCase {
             if largeText.exists && largeText.isHittable { break }
             scrollUp(app)
         }
+        if !largeText.exists {
+            print("APPLE_SWITCH_AX_START\n" + app.debugDescription + "\nAPPLE_SWITCH_AX_END")
+            screenshot(app, "apple-switch-accessibility-diagnostic")
+        }
         XCTAssertTrue(largeText.exists && largeText.isHittable)
         largeText.tap()
-        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: largeText)
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'On'"), object: largeText)
         XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
         screenshot(app, "profile-ios-light-large-text")
         app.terminate()
@@ -291,13 +295,13 @@ final class MediaHubUITests: XCTestCase {
         tap(app, "Профиль")
         XCTAssertTrue(app.buttons["Светлая"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Светлая"].firstMatch.isSelected)
-        XCTAssertEqual(app.switches["Увеличить текст"].firstMatch.value as? String, "1")
+        XCTAssertEqual(app.switches["Увеличить текст"].firstMatch.value as? String, "On")
         selectChip(app, "Системная", options: ["Системная", "Светлая", "Тёмная"])
         tap(app, "Сбросить оформление")
         XCTAssertTrue(app.buttons["Тёмная"].firstMatch.isSelected)
-        XCTAssertEqual(app.switches["Увеличить текст"].firstMatch.value as? String, "0")
+        XCTAssertEqual(app.switches["Увеличить текст"].firstMatch.value as? String, "Off")
         tap(app, "Об приложении")
-        waitText(app, "Источники данных")
+        XCTAssertTrue(app.alerts["Об приложении"].waitForExistence(timeout: 10))
         tap(app, "Понятно")
         for _ in 0..<5 { scrollDown(app) }
         screenshot(app, "profile-ios-compact-dark")
@@ -310,7 +314,7 @@ final class MediaHubUITests: XCTestCase {
         openConnection(app)
         useServer(app, "http://localhost:8080")
         login(app)
-        tap(app, "Открыть AniList / TMDB")
+        tap(app, "Найти новое произведение")
         let options = ["Аниме / AniList", "Фильмы / TMDB", "Сериалы / TMDB"]
         for (kind, label, query) in [("MOVIE", options[1], "Arrival"), ("SERIES", options[2], "Severance")] {
             let results = apiValue("GET", "/api/v1/catalog/external/TMDB?query=" + query + "&type=" + kind, token: token) as! [[String: Any]]
@@ -365,7 +369,7 @@ final class MediaHubUITests: XCTestCase {
         tap(app, "Фильтры")
         tap(app, "Сбросить фильтры")
         tap(app, "Каталог")
-        tap(app, "Открыть AniList / TMDB")
+        tap(app, "Найти новое произведение")
         fill(app, "Название для внешнего поиска", "Cowboy")
         tap(app, "Найти во внешнем каталоге")
         let importCowboy = app.buttons["Импортировать Cowboy Bebop"].firstMatch
@@ -421,7 +425,7 @@ final class MediaHubUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts[email].firstMatch.exists)
         screenshot(app, "after-hours-ios-05-profile")
         tap(app, "Каталог")
-        waitText(app, "Найдите свою историю")
+        XCTAssertTrue(field(app, "Поиск по названию").waitForExistence(timeout: 20))
         screenshot(app, "after-hours-ios-20-catalog")
         tap(app, "Коллекция")
         waitText(app, "Продолжить")
@@ -491,7 +495,7 @@ final class MediaHubUITests: XCTestCase {
         XCTAssertTrue(app.buttons["♡ В избранное"].waitForExistence(timeout: 20))
         XCTAssertEqual(api("GET", favoritePath, token: token)["favorite"] as? Bool, false)
         tap(app, "Назад")
-        tap(app, "Открыть AniList / TMDB")
+        tap(app, "Найти новое произведение")
         fill(app, "Название для внешнего поиска", "Cowboy")
         tap(app, "Найти во внешнем каталоге")
         let imported = app.buttons["Импортировать Cowboy Bebop"].firstMatch
@@ -507,7 +511,7 @@ final class MediaHubUITests: XCTestCase {
         screenshot(app, "after-hours-ios-05-profile")
         tap(app, "Выйти из аккаунта")
         tap(app, "Выйти")
-        waitText(app, "Рады видеть вас")
+        waitText(app, "Вход в MediaHub")
     }
 
     func testAllTypesStatusesAndMovieCompletion() throws {
@@ -580,7 +584,7 @@ final class MediaHubUITests: XCTestCase {
         tap(app, "Профиль")
         tap(app, "Выйти из аккаунта")
         tap(app, "Выйти")
-        waitText(app, "Рады видеть вас")
+        waitText(app, "Вход в MediaHub")
     }
 
     func testSearchKeyboardReopensAfterDone() throws {
@@ -697,6 +701,105 @@ final class MediaHubUITests: XCTestCase {
         useServer(app, "http://localhost:8080")
     }
 
+    func testPhysicalAppleUiSmoke() throws {
+        guard ProcessInfo.processInfo.environment["MEDIAHUB_PHYSICAL_UI_SMOKE"] == "1" else {
+            throw XCTSkip("Requires an explicitly selected physical phone with its server already configured")
+        }
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        app.launch()
+        if !app.tabBars.firstMatch.waitForExistence(timeout: 12) {
+            if app.buttons["Войти в другой аккаунт"].firstMatch.exists { tap(app, "Войти в другой аккаунт") }
+            login(app)
+        }
+        openCatalog(app)
+        XCTAssertTrue(app.navigationBars["Каталог"].firstMatch.exists)
+        screenshot(app, "apple-phone-catalog")
+        tap(app, "Профиль")
+        waitText(app, "Настройки приложения")
+        screenshot(app, "apple-phone-profile")
+        selectChip(app, "Светлая", options: ["Системная", "Светлая", "Тёмная"])
+        screenshot(app, "apple-phone-light-appearance")
+        selectChip(app, "Тёмная", options: ["Системная", "Светлая", "Тёмная"])
+        tap(app, "Об приложении")
+        XCTAssertTrue(app.alerts["Об приложении"].waitForExistence(timeout: 10))
+        tap(app, "Понятно")
+        tap(app, "Коллекция")
+        screenshot(app, "apple-phone-library")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 40))
+        XCTAssertTrue(app.navigationBars["Коллекция"].firstMatch.exists)
+    }
+
+    func testAppleCatalogFiltersAndPresentation() throws {
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        app.launch()
+        if !app.tabBars.firstMatch.waitForExistence(timeout: 10) { login(app) }
+        openCatalog(app)
+        selectChip(app, "Фильмы", options: ["Всё", "Фильмы", "Сериалы", "Аниме"])
+        XCTAssertTrue(app.buttons["Фильмы"].firstMatch.isSelected)
+        selectChip(app, "Всё", options: ["Всё", "Фильмы", "Сериалы", "Аниме"])
+        screenshot(app, "apple-final-catalog")
+        tap(app, "Коллекция")
+        XCTAssertTrue(app.navigationBars["Коллекция"].firstMatch.waitForExistence(timeout: 10))
+        screenshot(app, "apple-final-library")
+        tap(app, "Профиль")
+        waitText(app, "Настройки приложения")
+    }
+
+    func testAppleNativeNavigationFormsAndLibrary() throws {
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        launchAnonymous(app)
+        openConnection(app)
+        useServer(app, "http://localhost:8080")
+        screenshot(app, "apple-01-login")
+        XCTAssertTrue(app.navigationBars["MediaHub"].firstMatch.exists)
+        tap(app, "Создать аккаунт")
+        fill(app, "Имя", "Artem")
+        fill(app, "Email", "native.ios." + UUID().uuidString.lowercased() + "@example.com")
+        fill(app, "Пароль", password)
+        tap(app, "Создать аккаунт")
+        openCatalog(app)
+        XCTAssertTrue(app.tabBars.firstMatch.exists, "iOS must expose a real UITabBar")
+        XCTAssertTrue(app.navigationBars["Каталог"].firstMatch.exists, "iOS must expose a real UINavigationBar")
+        screenshot(app, "apple-02-catalog")
+        openCowboy(app)
+        XCTAssertTrue(app.tabBars.firstMatch.exists, "Detail keeps the top-level tabs")
+        screenshot(app, "apple-03-detail")
+        tap(app, "♡ В избранное")
+        tap(app, "Добавить в медиатеку")
+        tap(app, "Изменить прогресс и оценку")
+        fill(app, "Просмотрено частей", "3")
+        fill(app, "Ваша оценка", "8")
+        tap(app, "Сохранить изменения")
+        waitText(app, "Изменения сохранены")
+        fill(app, "Ваша оценка", "9")
+        tap(app, "Назад")
+        XCTAssertTrue(app.alerts["Несохранённые изменения"].waitForExistence(timeout: 10))
+        screenshot(app, "apple-04-native-unsaved-alert")
+        tap(app, "Отмена")
+        XCTAssertEqual(field(app, "Ваша оценка").value as? String, "9")
+        tap(app, "Назад")
+        tap(app, "Выйти без сохранения")
+        tap(app, "Коллекция")
+        revealText(app, "Ваша оценка: 8")
+        screenshot(app, "apple-05-library")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 40))
+        revealText(app, "Ваша оценка: 8")
+        tap(app, "Профиль")
+        XCTAssertTrue(app.navigationBars["Профиль"].firstMatch.exists)
+        screenshot(app, "apple-06-profile")
+        tap(app, "Об приложении")
+        XCTAssertTrue(app.alerts["Об приложении"].waitForExistence(timeout: 10))
+        tap(app, "Понятно")
+        tap(app, "Выйти из аккаунта")
+        XCTAssertTrue(app.alerts["Выйти из аккаунта?"].waitForExistence(timeout: 10))
+        tap(app, "Отмена")
+        XCTAssertTrue(app.tabBars.firstMatch.exists)
+    }
+
     func testAuthLayoutAndActionsWithKeyboard() throws {
         let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
         launchAnonymous(app)
@@ -727,7 +830,7 @@ final class MediaHubUITests: XCTestCase {
         tap(app, "Профиль")
         tap(app, "Выйти из аккаунта")
         tap(app, "Выйти")
-        waitText(app, "Рады видеть вас")
+        waitText(app, "Вход в MediaHub")
         screenshot(app, "auth-ios-login-final")
     }
 
@@ -741,7 +844,7 @@ final class MediaHubUITests: XCTestCase {
         for _ in 0..<3 {
             app.terminate()
             app.launch()
-            waitText(app, "Рады видеть вас", timeout: 40)
+            waitText(app, "Вход в MediaHub", timeout: 40)
             fill(app, "Email", disposableEmail)
             fill(app, "Пароль", password)
             let exposed = field(app, "Пароль").value as? String ?? ""
@@ -751,7 +854,7 @@ final class MediaHubUITests: XCTestCase {
             tap(app, "Профиль")
             tap(app, "Выйти из аккаунта")
             tap(app, "Выйти")
-            waitText(app, "Рады видеть вас")
+            waitText(app, "Вход в MediaHub")
         }
     }
 
@@ -763,7 +866,7 @@ final class MediaHubUITests: XCTestCase {
             tap(app, "Выйти из аккаунта")
             tap(app, "Выйти")
         }
-        waitText(app, "Рады видеть вас", timeout: 40)
+        waitText(app, "Вход в MediaHub", timeout: 40)
         openConnection(app)
         waitText(app, "Адрес сервера")
         let address = app.textViews.matching(NSPredicate(format: "label BEGINSWITH %@", "Адрес сервера")).firstMatch
@@ -782,9 +885,9 @@ final class MediaHubUITests: XCTestCase {
     func testLargeTextFormAccess() throws {
         let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
         app.launch()
-        waitText(app, "Рады видеть вас", timeout: 40)
+        waitText(app, "Вход в MediaHub", timeout: 40)
         tap(app, "Создать аккаунт")
-        waitText(app, "Ваша следующая история")
+        waitText(app, "Создать аккаунт")
         fill(app, "Имя", "Artem")
         fill(app, "Email", email)
         fill(app, "Пароль", password)
@@ -800,7 +903,7 @@ final class MediaHubUITests: XCTestCase {
     func testFocusedFormKeepsToolbarInsideSafeArea() throws {
         let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
         app.launch()
-        waitText(app, "Рады видеть вас", timeout: 40)
+        waitText(app, "Вход в MediaHub", timeout: 40)
         let toolbarTop = app.staticTexts["MediaHub"].firstMatch.frame.minY
         tap(app, "Создать аккаунт")
         tap(app, "Создать аккаунт")
@@ -859,7 +962,7 @@ final class MediaHubUITests: XCTestCase {
         } else if app.buttons["Войти в другой аккаунт"].exists {
             tap(app, "Войти в другой аккаунт")
         }
-        waitText(app, "Рады видеть вас", timeout: 40)
+        waitText(app, "Вход в MediaHub", timeout: 40)
     }
 
     func testEditorConflictWithRealApi() throws {
@@ -971,7 +1074,7 @@ final class MediaHubUITests: XCTestCase {
     private func verifyNetworkFailuresUsingRealApi() throws {
         let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
         app.launch()
-        waitText(app, "Рады видеть вас", timeout: 40)
+        waitText(app, "Вход в MediaHub", timeout: 40)
         openConnection(app)
         useServer(app, "http://localhost:18080")
         login(app)
@@ -1017,7 +1120,7 @@ final class MediaHubUITests: XCTestCase {
         for attempt in 1...3 {
             app.terminate()
             app.launch()
-            waitText(app, "Рады видеть вас", timeout: 40)
+            waitText(app, "Вход в MediaHub", timeout: 40)
             fill(app, "Пароль", password)
             let field = app.textViews.matching(NSPredicate(format: "label BEGINSWITH %@", "Пароль")).firstMatch
             XCTAssertTrue((field.value as? String) != password, "Secure input exposed characters on attempt \(attempt)")
@@ -1027,7 +1130,7 @@ final class MediaHubUITests: XCTestCase {
     private func verifyRegisterUsingRealApi() throws {
         let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
         app.launch()
-        waitText(app, "Рады видеть вас", timeout: 40)
+        waitText(app, "Вход в MediaHub", timeout: 40)
         screenshot(app, "ios-01-login")
         openConnection(app)
         waitText(app, "Адрес сервера")
@@ -1036,7 +1139,7 @@ final class MediaHubUITests: XCTestCase {
         waitText(app, "Соединение установлено. Каталог доступен")
         tap(app, "Назад")
         tap(app, "Создать аккаунт")
-        waitText(app, "Ваша следующая история")
+        waitText(app, "Создать аккаунт")
         tap(app, "Создать аккаунт")
         waitText(app, "Имя должно содержать от 2 до 50 символов")
         screenshot(app, "ios-03-registration-validation")
@@ -1060,7 +1163,7 @@ final class MediaHubUITests: XCTestCase {
     private func verifyCompleteLibraryAndProfileFlowUsingRealApi() throws {
         let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
         app.launch()
-        if app.staticTexts["Рады видеть вас"].waitForExistence(timeout: 3) {
+        if app.staticTexts["Вход в MediaHub"].waitForExistence(timeout: 3) {
             fill(app, "Email", email)
             fill(app, "Пароль", password)
             tap(app, "Войти")
@@ -1092,7 +1195,7 @@ final class MediaHubUITests: XCTestCase {
         waitText(app, "Прогресс: 3 из 26 · ваша оценка: 8")
         tap(app, "Назад")
         tap(app, "Коллекция")
-        waitText(app, "Твоя следующая\nлюбимая серия.")
+        XCTAssertTrue(app.navigationBars["Коллекция"].firstMatch.waitForExistence(timeout: 20))
         revealText(app, "Ваша оценка: 8")
         screenshot(app, "ios-07-library")
         let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Cowboy Bebop")).firstMatch
@@ -1140,10 +1243,10 @@ final class MediaHubUITests: XCTestCase {
         tap(app, "Отмена")
         tap(app, "Выйти из аккаунта")
         tap(app, "Выйти")
-        waitText(app, "Рады видеть вас")
+        waitText(app, "Вход в MediaHub")
         app.terminate()
         app.launch()
-        waitText(app, "Рады видеть вас", timeout: 40)
+        waitText(app, "Вход в MediaHub", timeout: 40)
         screenshot(app, "ios-14-logout-persisted")
     }
 }

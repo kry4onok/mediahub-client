@@ -26,8 +26,10 @@ import io.github.kry4onok.mediahub.client.ui.components.ActionButton
 import io.github.kry4onok.mediahub.client.ui.components.FormField
 import io.github.kry4onok.mediahub.client.ui.components.Notice
 import io.github.kry4onok.mediahub.client.ui.components.ProgressButton
+import io.github.kry4onok.mediahub.client.ui.components.ScreenAction
 import io.github.kry4onok.mediahub.client.ui.components.ScreenFrame
 import io.github.kry4onok.mediahub.client.ui.components.SecurePasswordField
+import io.github.kry4onok.mediahub.client.ui.isAppleUI
 
 @Composable
 fun AuthScreen(
@@ -40,7 +42,7 @@ fun AuthScreen(
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(state.registering) { scroll.scrollTo(0) }
-    ScreenFrame("MediaHub", actions = {
+    ScreenFrame("MediaHub", toolbarActions = listOf(ScreenAction("Подключение", !state.pending, settings)), actions = {
         ActionButton(onClick = settings, enabled = !state.pending) { Text("Подключение") }
     }) { modifier ->
         Column(
@@ -54,7 +56,11 @@ fun AuthScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    if (state.registering) "Ваша следующая история" else "Рады видеть вас",
+                    if (isAppleUI) {
+                        if (state.registering) "Создать аккаунт" else "Вход в MediaHub"
+                    } else {
+                        if (state.registering) "Ваша следующая история" else "Рады видеть вас"
+                    },
                     style = MaterialTheme.typography.headlineLarge,
                     textAlign = TextAlign.Center,
                 )

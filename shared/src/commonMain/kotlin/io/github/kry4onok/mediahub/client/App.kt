@@ -6,9 +6,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +25,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.mohamedrejeb.calf.ui.ExperimentalCalfUiApi
+import com.mohamedrejeb.calf.ui.navigation.AdaptiveNavigationBar
+import com.mohamedrejeb.calf.ui.navigation.AdaptiveScaffold
+import com.mohamedrejeb.calf.ui.navigation.UIKitUITabBarItem
+import com.mohamedrejeb.calf.ui.uikit.UIKitImage
 import io.github.kry4onok.mediahub.client.core.network.UserDto
 import io.github.kry4onok.mediahub.client.core.session.SessionState
 import io.github.kry4onok.mediahub.client.feature.auth.AuthScreen
@@ -56,6 +59,8 @@ import io.github.kry4onok.mediahub.client.ui.components.MediaSymbol
 import io.github.kry4onok.mediahub.client.ui.components.Notice
 import io.github.kry4onok.mediahub.client.ui.components.Page
 import io.github.kry4onok.mediahub.client.ui.components.ProgressButton
+import io.github.kry4onok.mediahub.client.ui.components.ScreenAction
+import io.github.kry4onok.mediahub.client.ui.isAppleUI
 import io.github.kry4onok.mediahub.client.ui.theme.MediaHubTheme
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -123,7 +128,9 @@ private fun AnonymousNavigation(
         composable<SignIn> {
             val settings = { nav.navigate(Connection) }
             if (state.canRestore || state.cleanupRequired) {
-                Page("MediaHub", actions = { ActionButton(onClick = settings) { Text("Сервер") } }) {
+                Page("MediaHub", actions = {
+                    ActionButton(onClick = settings) { Text("Сервер") }
+                }, toolbarActions = listOf(ScreenAction("Сервер", onClick = settings))) {
                     Heading(
                         if (state.cleanupRequired) "Завершаем выход" else "Ваша сессия сохранена",
                         if (state.cleanupRequired) {
@@ -154,6 +161,7 @@ private fun AnonymousNavigation(
     }
 }
 
+@OptIn(ExperimentalCalfUiApi::class)
 @Composable
 private fun AuthorizedNavigation(
     container: ApplicationContainer,
@@ -178,9 +186,46 @@ private fun AuthorizedNavigation(
                 true
         }
     }
-    Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), bottomBar = {
-        if (atCatalog || atLibrary || atProfile) {
-            NavigationBar {
+    var selectedTab by remember { mutableStateOf(0) }
+    LaunchedEffect(atLibrary, atCatalog, atProfile) {
+        when {
+            atLibrary -> selectedTab = 0
+            atCatalog -> selectedTab = 1
+            atProfile -> selectedTab = 2
+        }
+    }
+    AdaptiveScaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), bottomBar = {
+        if (atCatalog || atLibrary || atProfile || (isAppleUI && destination?.hasRoute<Editor>() != true)) {
+            AdaptiveNavigationBar(
+                iosItems =
+                    listOf(
+                        UIKitUITabBarItem(
+                            "Коллекция",
+                            UIKitImage.SystemName("books.vertical"),
+                            UIKitImage.SystemName("books.vertical.fill"),
+                        ),
+                        UIKitUITabBarItem(
+                            "Каталог",
+                            UIKitImage.SystemName("square.grid.2x2"),
+                            UIKitImage.SystemName("square.grid.2x2.fill"),
+                        ),
+                        UIKitUITabBarItem(
+                            "Профиль",
+                            UIKitImage.SystemName("person.crop.circle"),
+                            UIKitImage.SystemName("person.crop.circle.fill"),
+                        ),
+                    ),
+                iosSelectedIndex = selectedTab,
+                iosOnItemSelected = { index ->
+                    top(
+                        when (index) {
+                            0 -> Library
+                            1 -> Catalog
+                            else -> Profile
+                        },
+                    )
+                },
+            ) {
                 NavigationBarItem(
                     selected = atLibrary,
                     onClick = { top(Library) },

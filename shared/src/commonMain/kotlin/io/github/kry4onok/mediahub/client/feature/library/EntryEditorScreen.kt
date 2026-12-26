@@ -1,8 +1,6 @@
 package io.github.kry4onok.mediahub.client.feature.library
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +22,7 @@ import io.github.kry4onok.mediahub.client.ui.components.Loading
 import io.github.kry4onok.mediahub.client.ui.components.Notice
 import io.github.kry4onok.mediahub.client.ui.components.Page
 import io.github.kry4onok.mediahub.client.ui.components.ProgressButton
+import io.github.kry4onok.mediahub.client.ui.components.UnsavedChangesDialog
 import io.github.kry4onok.mediahub.client.ui.components.libraryStatus
 import io.github.kry4onok.mediahub.client.ui.navigation.EditorExitGuard
 import kotlinx.coroutines.launch
@@ -106,60 +105,37 @@ fun EntryEditorScreen(
         }, vm::cancelDelete, destructive = true)
     }
     if (discard) {
-        AlertDialog(
-            onDismissRequest = guard::dismiss,
-            title = { Text("Несохранённые изменения") },
-            text = {
-                Text(
-                    if (state.missing) {
-                        "Запись удалена на сервере. Перед выходом перепишите нужные значения: сохранить их в эту запись уже нельзя"
-                    } else if (state.uncertain || state.conflict) {
+        UnsavedChangesDialog(
+            message =
+                when {
+                    state.missing ->
+                        "Запись удалена на сервере. Перед выходом перепишите нужные значения: " +
+                            "сохранить их в эту запись уже нельзя"
+                    state.uncertain || state.conflict ->
                         "Результат последнего запроса ещё не подтверждён. Останьтесь и проверьте данные или выйдите, потеряв ввод"
-                    } else {
-                        "Сохраните изменения перед выходом или отбросьте введённые значения"
-                    },
-                )
-            },
-            confirmButton = {
-                ActionButton(onClick = {
-                    guard.dismiss()
-                    if (!state.uncertain && !state.conflict && !state.missing) {
-                        val save = vm.save()
-                        if (save != null) {
-                            work.launch {
-                                save.join()
-                                val saved = vm.state.value
-                                if (!saved.pending &&
-                                    saved.error == null &&
-                                    !saved.uncertain &&
-                                    !saved.conflict &&
-                                    !saved.hasChanges
-                                ) {
-                                    back()
-                                }
-                            }
+                    else -> "Сохраните изменения перед выходом или отбросьте введённые значения"
+                },
+            primaryLabel =
+                when {
+                    state.missing -> "Остаться"
+                    state.uncertain || state.conflict -> "Остаться и проверить"
+                    else -> "Сохранить и выйти"
+                },
+            onPrimary = {
+                guard.dismiss()
+                if (!state.uncertain && !state.conflict && !state.missing) {
+                    val save = vm.save()
+                    if (save != null) {
+                        work.launch {
+                            save.join()
+                            val saved = vm.state.value
+                            if (!saved.pending && saved.error == null && !saved.uncertain && !saved.conflict && !saved.hasChanges) back()
                         }
                     }
-                }) {
-                    Text(
-                        if (state.missing) {
-                            "Остаться"
-                        } else if (state.uncertain ||
-                            state.conflict
-                        ) {
-                            "Остаться и проверить"
-                        } else {
-                            "Сохранить и выйти"
-                        },
-                    )
                 }
             },
-            dismissButton = {
-                Column {
-                    ActionButton(onClick = { if (guard.confirm()) back() }, destructive = true) { Text("Выйти без сохранения") }
-                    ActionButton(onClick = guard::dismiss) { Text("Отмена") }
-                }
-            },
+            onDiscard = { if (guard.confirm()) back() },
+            onCancel = guard::dismiss,
         )
     }
 }

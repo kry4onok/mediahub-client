@@ -27,9 +27,11 @@ import io.github.kry4onok.mediahub.client.ui.components.Loading
 import io.github.kry4onok.mediahub.client.ui.components.MediaCard
 import io.github.kry4onok.mediahub.client.ui.components.Notice
 import io.github.kry4onok.mediahub.client.ui.components.ProgressButton
+import io.github.kry4onok.mediahub.client.ui.components.ScreenAction
 import io.github.kry4onok.mediahub.client.ui.components.ScreenFrame
 import io.github.kry4onok.mediahub.client.ui.components.libraryStatus
 import io.github.kry4onok.mediahub.client.ui.components.mediaType
+import io.github.kry4onok.mediahub.client.ui.isAppleUI
 
 @Composable
 fun LibraryScreen(
@@ -48,11 +50,22 @@ fun LibraryScreen(
     val rows = state.rows
     val favorites = state.favorites
     val continuing = rows.firstOrNull { it.entry.status == "IN_PROGRESS" && it.media != null && it.entry.progress < it.media.totalUnits }
-    ScreenFrame("MediaHub", actions = {
-        ActionButton(onClick = vm::reload, enabled = !state.loading && !state.loadingMore) { Text("Обновить") }
-    }) { modifier ->
+    ScreenFrame(
+        if (isAppleUI) "Коллекция" else "MediaHub",
+        toolbarActions =
+            listOf(
+                ScreenAction(
+                    "Обновить",
+                    !state.loading && !state.loadingMore,
+                    vm::reload,
+                ),
+            ),
+        actions = {
+            ActionButton(onClick = vm::reload, enabled = !state.loading && !state.loadingMore) { Text("Обновить") }
+        },
+    ) { modifier ->
         LazyColumn(modifier, contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item { Heading("Твоя следующая\nлюбимая серия.", "Личная коллекция") }
+            if (!isAppleUI) item { Heading("Твоя следующая\nлюбимая серия.", "Личная коллекция") }
             if (!state.favoritesOnly && continuing != null) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

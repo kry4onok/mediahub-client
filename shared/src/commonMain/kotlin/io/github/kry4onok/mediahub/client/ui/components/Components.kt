@@ -2,6 +2,7 @@ package io.github.kry4onok.mediahub.client.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,16 +17,17 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicSecureTextField
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -40,27 +42,74 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.mohamedrejeb.calf.ui.ExperimentalCalfUiApi
+import com.mohamedrejeb.calf.ui.button.AdaptiveButton
+import com.mohamedrejeb.calf.ui.button.CupertinoButton
+import com.mohamedrejeb.calf.ui.button.CupertinoButtonDefaults
+import com.mohamedrejeb.calf.ui.dialog.AdaptiveAlertDialog
+import com.mohamedrejeb.calf.ui.dialog.AdaptiveBasicAlertDialog
+import com.mohamedrejeb.calf.ui.dialog.uikit.AlertDialogIosAction
+import com.mohamedrejeb.calf.ui.dialog.uikit.AlertDialogIosActionStyle
+import com.mohamedrejeb.calf.ui.dialog.uikit.rememberAlertDialogIosProperties
+import com.mohamedrejeb.calf.ui.navigation.AdaptiveScaffold
+import com.mohamedrejeb.calf.ui.navigation.AdaptiveTopBar
+import com.mohamedrejeb.calf.ui.navigation.UIKitNavigationBarConfiguration
+import com.mohamedrejeb.calf.ui.navigation.UIKitUIBarButtonItem
+import com.mohamedrejeb.calf.ui.progress.AdaptiveCircularProgressIndicator
 import io.github.kry4onok.mediahub.client.core.network.MediaDto
+import io.github.kry4onok.mediahub.client.ui.isAppleUI
 
-@OptIn(ExperimentalMaterial3Api::class)
+data class ScreenAction(
+    val title: String,
+    val enabled: Boolean = true,
+    val onClick: () -> Unit,
+)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalCalfUiApi::class)
 @Composable
 fun ScreenFrame(
     title: String,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    toolbarActions: List<ScreenAction> = emptyList(),
     content: @Composable (Modifier) -> Unit,
 ) {
+    if (isAppleUI) {
+        AdaptiveScaffold(topBar = {
+            AdaptiveTopBar(
+                iosTitle = title,
+                iosLeadingItems = if (onBack == null) emptyList() else listOf(UIKitUIBarButtonItem.back("Назад", onBack)),
+                iosTrailingItems =
+                    toolbarActions.map { action ->
+                        UIKitUIBarButtonItem.title(action.title, enabled = action.enabled, onClick = action.onClick)
+                    },
+                iosConfiguration =
+                    UIKitNavigationBarConfiguration(
+                        prefersLargeTitles = false,
+                        titleColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+            )
+        }) { padding -> content(Modifier.fillMaxSize().padding(padding)) }
+        return
+    }
     Scaffold(topBar = {
         TopAppBar(title = { Text(title, style = MaterialTheme.typography.titleLarge) }, navigationIcon = {
             if (onBack != null) ActionButton(onClick = onBack) { Text("Назад") }
@@ -73,11 +122,12 @@ fun Page(
     title: String,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    toolbarActions: List<ScreenAction> = emptyList(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    ScreenFrame(title, onBack, actions) { modifier ->
+    ScreenFrame(title, onBack, actions, toolbarActions) { modifier ->
         Column(
-            modifier.imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+            modifier.imePadding().verticalScroll(rememberScrollState()).padding(if (isAppleUI) 20.dp else 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             content = content,
         )
@@ -105,6 +155,21 @@ fun FormField(
     enabled: Boolean = true,
     keyboard: KeyboardType = KeyboardType.Text,
 ) {
+    if (isAppleUI) {
+        AppleFieldContainer(label, error, help) {
+            BasicTextField(
+                value = value,
+                onValueChange = change,
+                enabled = enabled,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(keyboardType = keyboard, capitalization = KeyboardCapitalization.None),
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+            )
+        }
+        return
+    }
     OutlinedTextField(
         value = value,
         onValueChange = change,
@@ -132,6 +197,22 @@ fun SecurePasswordField(
     help: String?,
     enabled: Boolean,
 ) {
+    if (isAppleUI) {
+        AppleFieldContainer(label, error, help) {
+            BasicSecureTextField(
+                state = state,
+                enabled = enabled,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier =
+                    Modifier.fillMaxWidth().semantics {
+                        contentDescription = label
+                        editableText = AnnotatedString("•".repeat(state.text.length))
+                    },
+            )
+        }
+        return
+    }
     OutlinedSecureTextField(
         state = state,
         modifier =
@@ -152,15 +233,53 @@ fun SecurePasswordField(
 }
 
 @Composable
+private fun AppleFieldContainer(
+    label: String,
+    error: String?,
+    help: String?,
+    content: @Composable () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Box(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 13.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                content()
+            }
+        }
+        (error ?: help)?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color =
+                    if (error !=
+                        null
+                    ) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+            )
+        }
+    }
+}
+
+@Composable
 fun ProgressButton(
     label: String,
     pending: Boolean,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    Button(onClick = onClick, enabled = enabled && !pending, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+    AdaptiveButton(onClick = onClick, enabled = enabled && !pending, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (pending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            if (pending) AdaptiveCircularProgressIndicator(Modifier.size(20.dp))
             Text(if (pending) "Выполняем…" else label)
         }
     }
@@ -175,6 +294,17 @@ fun ActionButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    if (isAppleUI) {
+        CupertinoButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.heightIn(min = 44.dp),
+            shape = RoundedCornerShape(10.dp),
+            colors = CupertinoButtonDefaults.borderedButtonColors(contentColor = color, containerColor = color.copy(alpha = .10f)),
+            content = content,
+        )
+        return
+    }
     OutlinedButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 44.dp),
@@ -212,7 +342,7 @@ fun Loading(text: String = "Загружаем…") {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+        AdaptiveCircularProgressIndicator(Modifier.size(24.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -226,6 +356,20 @@ fun Confirm(
     onCancel: () -> Unit,
     destructive: Boolean = false,
 ) {
+    if (isAppleUI) {
+        AdaptiveAlertDialog(
+            title = title,
+            text = message,
+            confirmText = confirm,
+            dismissText = "Отмена",
+            onConfirm = onConfirm,
+            onDismiss = onCancel,
+            iosConfirmButtonStyle = if (destructive) AlertDialogIosActionStyle.Destructive else AlertDialogIosActionStyle.Default,
+            iosDismissButtonStyle = AlertDialogIosActionStyle.Cancel,
+            iosConfirmButtonIsPreferred = !destructive,
+        )
+        return
+    }
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(title) },
@@ -242,6 +386,42 @@ fun ChoiceChips(
     select: (String?) -> Unit,
     enabled: Boolean = true,
 ) {
+    if (isAppleUI) {
+        val fixedSegments = options.size <= 4 && LocalDensity.current.fontScale <= 1.3f
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .then(if (!fixedSegments) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                .clip(RoundedCornerShape(9.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            options.forEach { (value, label) ->
+                val active = value == selected
+                Box(
+                    Modifier
+                        .then(if (fixedSegments) Modifier.weight(1f) else Modifier)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(if (active) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent)
+                        .selectable(active, enabled = enabled, role = Role.Tab, onClick = { select(value) })
+                        .heightIn(min = 44.dp)
+                        .padding(horizontal = if (fixedSegments) 6.dp else 14.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        softWrap = false,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+            }
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (value, label) ->
             FilterChip(
@@ -373,3 +553,44 @@ fun libraryStatus(status: String): String =
     }
 
 fun rating(value: Double?): String = value?.let { (kotlin.math.round(it * 10) / 10).toString().replace('.', ',') } ?: "пока нет"
+
+@OptIn(ExperimentalCalfUiApi::class)
+@Composable
+fun UnsavedChangesDialog(
+    message: String,
+    primaryLabel: String,
+    onPrimary: () -> Unit,
+    onDiscard: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    if (isAppleUI) {
+        AdaptiveBasicAlertDialog(
+            onDismissRequest = onCancel,
+            iosProperties =
+                rememberAlertDialogIosProperties(
+                    title = "Несохранённые изменения",
+                    text = message,
+                    actions =
+                        listOf(
+                            AlertDialogIosAction(primaryLabel, AlertDialogIosActionStyle.Default, onClick = onPrimary),
+                            AlertDialogIosAction("Выйти без сохранения", AlertDialogIosActionStyle.Destructive, onClick = onDiscard),
+                            AlertDialogIosAction("Отмена", AlertDialogIosActionStyle.Cancel, onClick = onCancel),
+                        ),
+                ),
+            materialContent = {},
+        )
+    } else {
+        AlertDialog(
+            onDismissRequest = onCancel,
+            title = { Text("Несохранённые изменения") },
+            text = { Text(message) },
+            confirmButton = { ActionButton(onClick = onPrimary) { Text(primaryLabel) } },
+            dismissButton = {
+                Column {
+                    ActionButton(onClick = onDiscard, destructive = true) { Text("Выйти без сохранения") }
+                    ActionButton(onClick = onCancel) { Text("Отмена") }
+                }
+            },
+        )
+    }
+}

@@ -1,9 +1,11 @@
 package io.github.kry4onok.mediahub.client
 
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.uikit.LocalUIViewController
 import androidx.compose.ui.uikit.OnFocusBehavior
 import androidx.compose.ui.window.ComposeUIViewController
@@ -46,13 +48,21 @@ fun createMainViewController(debug: Boolean): UIViewController =
             }
         val appearance by container.appearance.state.collectAsStateWithLifecycle()
         val controller = LocalUIViewController.current
+        val style =
+            when (appearance.settings.theme) {
+                ThemeMode.SYSTEM -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
+                ThemeMode.LIGHT -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
+                ThemeMode.DARK -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
+            }
         SideEffect {
-            controller.overrideUserInterfaceStyle =
-                when (appearance.settings.theme) {
-                    ThemeMode.SYSTEM -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
-                    ThemeMode.LIGHT -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
-                    ThemeMode.DARK -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
-                }
+            controller.overrideUserInterfaceStyle = style
+            controller.view.window?.overrideUserInterfaceStyle = style
+        }
+        LaunchedEffect(controller, style) {
+            // UIKit's standalone bars resolve Liquid Glass appearance from their window.
+            // The first composition can run before SwiftUI attaches this controller.
+            while (controller.view.window == null) withFrameNanos { }
+            controller.view.window?.overrideUserInterfaceStyle = style
         }
         DisposableEffect(container) { onDispose { container.close() } }
         App(container)
