@@ -91,7 +91,7 @@ def search(ui,query,type='Аниме'):
 
 def extended(ui,email,password,token):
     anonymous(ui)
-    ui.tap('Помощь со входом');ui.tap('Настройки подключения');origin(ui,'http://10.0.2.2:8080')
+    ui.tap('Подключение');origin(ui,'http://10.0.2.2:8080')
     login(ui,email,password)
     for query,type in [('Interstellar','Фильмы'),('Chernobyl','Сериалы'),('Cowboy','Аниме')]:
         search(ui,query,type)
@@ -161,7 +161,7 @@ def review_regression(ui, email, password, token, quick=False):
         api('PUT', '/api/v1/library/favorites/'+media['id'], token=token)
     try:
         anonymous(ui)
-        ui.tap('Помощь со входом'); ui.tap('Настройки подключения'); origin(ui, 'http://10.0.2.2:18080')
+        ui.tap('Подключение'); origin(ui, 'http://10.0.2.2:18080')
         login(ui, email, password); ui.tap('Коллекция'); ui.wait('Продолжить')
         if quick:
             control('POST', '/rule', dict(mode='slow-drop', method='PATCH', path=path, delay=8))
@@ -217,7 +217,7 @@ def writes_since(after,method,path):
 
 
 def recovery(ui,email,password,token):
-    anonymous(ui);ui.tap('Помощь со входом');ui.tap('Настройки подключения');origin(ui,'http://10.0.2.2:18080')
+    anonymous(ui);ui.tap('Подключение');origin(ui,'http://10.0.2.2:18080')
     login(ui,email,password);ui.tap('Профиль')
     name='Network Android '+uuid.uuid4().hex[:6]
     ui.fill('Имя',name)
@@ -281,7 +281,7 @@ def usability(ui,email,password,token):
     media=next(m for m in api('GET','/api/v1/catalog/items?query=Interstellar') if m['type']=='MOVIE')
     api('POST','/api/v1/library/items',dict(mediaId=media['id']),token=token,expected=201)
     anonymous(ui)
-    ui.tap('Помощь со входом');ui.tap('Настройки подключения');origin(ui,'http://10.0.2.2:8080')
+    ui.tap('Подключение');origin(ui,'http://10.0.2.2:8080')
     login(ui,email,password)
     ui.tap('В планах');reveal(ui,media['title'])
     ui.wait('Фильтры: все типы · В планах · оценка любая')
@@ -310,10 +310,37 @@ def usability(ui,email,password,token):
 
 
 
+
+def auth_layout(ui,email,password,token):
+    """Native login/registration hierarchy, validation, IME and real authentication."""
+    anonymous(ui)
+    root=ui.tree()
+    parents={child:parent for parent in root.iter() for child in parent}
+    def button_bounds(label):
+        node=ui.find(label,root=root)
+        while node is not None and node.get('clickable')!='true':node=parents.get(node)
+        assert node is not None,'Missing button: '+label
+        return ui.bounds(node)
+    sign_in=button_bounds('Войти')
+    sign_up=button_bounds('Создать аккаунт')
+    assert abs(sign_in[0]-sign_up[0])<3 and abs(sign_in[2]-sign_up[2])<3
+    ui.screenshot('auth-login')
+    assert ui.find('Помощь со входом') is None
+    ui.tap('Подключение');ui.wait('Адрес сервера');ui.tap('Назад')
+    ui.tap('Создать аккаунт');ui.tap('Создать аккаунт')
+    ui.wait('Имя должно содержать от 2 до 50 символов')
+    ui.fill('Имя','Artem');ui.fill('Email',email);ui.fill('Пароль',password)
+    ui.screenshot('auth-registration-keyboard')
+    ui.tap('Уже есть аккаунт? Войти')
+    ui.tap('Войти');ui.wait('Профиль',timeout=35)
+    ui.tap('Профиль');ui.tap('Выйти из аккаунта');ui.tap('Выйти')
+    ui.wait('Рады видеть вас');ui.screenshot('auth-login-final')
+
+
 def tmdb(ui,email,password,token):
     """Real movie and TV searches/imports through the native UI and configured backend."""
     anonymous(ui)
-    ui.tap('Помощь со входом');ui.tap('Настройки подключения');origin(ui,'http://10.0.2.2:8080')
+    ui.tap('Подключение');origin(ui,'http://10.0.2.2:8080')
     login(ui,email,password)
     ui.tap('Каталог');ui.tap('Открыть AniList / TMDB')
     options=['Аниме / AniList','Фильмы / TMDB','Сериалы / TMDB']
@@ -340,7 +367,7 @@ def presentation(ui,email,password,token):
     saved=api('GET','/api/v1/library/items/by-media/'+media['id'],token=token)
     assert saved['progress']==4 and saved['rating']==8
     anonymous(ui)
-    ui.tap('Помощь со входом');ui.tap('Настройки подключения');origin(ui,'http://10.0.2.2:8080')
+    ui.tap('Подключение');origin(ui,'http://10.0.2.2:8080')
     login(ui,email,password)
     ui.wait('Продолжить');ui.wait('4 из 26 · осталось 22')
     ui.tap('Обновить');ui.wait('4 из 26 · осталось 22')
@@ -353,7 +380,7 @@ def presentation(ui,email,password,token):
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('scenario',choices=['extended','recovery','accessibility','metadata','quick','presentation','permission','usability','tmdb'])
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('scenario',choices=['extended','recovery','accessibility','metadata','quick','presentation','permission','usability','tmdb','auth-layout'])
     p.add_argument('--serial',default='emulator-5556');p.add_argument('--output',type=Path,default=Path('screens/after-hours/android'))
     args=p.parse_args()
     if not args.serial.startswith('emulator-'):p.error('Requires the dedicated emulator')
@@ -374,7 +401,9 @@ def main():
             email='reader@mediahub.app' if args.scenario=='presentation' else 'android-'+args.scenario+'-'+uuid.uuid4().hex+'@example.com';password='MediaHub_UI_2026!'
             api('POST','/api/v1/identity/register',dict(email=email,password=password,displayName='Android '+args.scenario),expected=[201,409] if args.scenario=='presentation' else 201)
             token=api('POST','/api/v1/identity/login',dict(email=email,password=password))['accessToken']
-            if args.scenario=='tmdb':
+            if args.scenario=='auth-layout':
+                auth_layout(ui,email,password,token)
+            elif args.scenario=='tmdb':
                 tmdb(ui,email,password,token)
             elif args.scenario=='usability':
                 usability(ui,email,password,token)

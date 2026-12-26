@@ -225,12 +225,8 @@ final class MediaHubUITests: XCTestCase {
     }
 
     private func openConnection(_ app: XCUIApplication) {
-        tap(app, "Помощь со входом")
-        if !app.buttons["Настройки подключения"].firstMatch.waitForExistence(timeout: 3), app.buttons["Помощь со входом"].firstMatch.exists {
-            // Retry opening a local dialog only after observing that it did not open.
-            tap(app, "Помощь со входом")
-        }
-        tap(app, "Настройки подключения")
+        tap(app, "Подключение")
+        waitText(app, "Адрес сервера")
     }
 
     private func openCatalog(_ app: XCUIApplication) {
@@ -699,6 +695,40 @@ final class MediaHubUITests: XCTestCase {
         tap(app, "Профиль")
         tap(app, "Настройки подключения")
         useServer(app, "http://localhost:8080")
+    }
+
+    func testAuthLayoutAndActionsWithKeyboard() throws {
+        let app = XCUIApplication(bundleIdentifier: "io.github.kry4onok.mediahub.client")
+        launchAnonymous(app)
+        screenshot(app, "auth-ios-login")
+        let signIn = app.buttons["Войти"].firstMatch
+        let signUp = app.buttons["Создать аккаунт"].firstMatch
+        XCTAssertTrue(signIn.isHittable && signUp.isHittable)
+        XCTAssertEqual(signIn.frame.midX, signUp.frame.midX, accuracy: 1)
+        XCTAssertEqual(signIn.frame.width, signUp.frame.width, accuracy: 1)
+        XCTAssertFalse(app.buttons["Помощь со входом"].firstMatch.exists)
+        tap(app, "Подключение")
+        waitText(app, "Адрес сервера")
+        tap(app, "Назад")
+        tap(app, "Создать аккаунт")
+        tap(app, "Создать аккаунт")
+        waitText(app, "Имя должно содержать от 2 до 50 символов")
+        fill(app, "Имя", "Artem")
+        fill(app, "Email", email)
+        fill(app, "Пароль", password)
+        screenshot(app, "auth-ios-registration-keyboard")
+        let header = app.staticTexts["MediaHub"].firstMatch
+        XCTAssertGreaterThanOrEqual(header.frame.minY, app.frame.minY)
+        XCTAssertLessThan(header.frame.maxY, app.frame.minY + 150)
+        tap(app, "Уже есть аккаунт? Войти")
+        XCTAssertEqual(field(app, "Email").value as? String, email)
+        tap(app, "Войти")
+        XCTAssertTrue(app.buttons["Каталог"].firstMatch.waitForExistence(timeout: 30))
+        tap(app, "Профиль")
+        tap(app, "Выйти из аккаунта")
+        tap(app, "Выйти")
+        waitText(app, "Рады видеть вас")
+        screenshot(app, "auth-ios-login-final")
     }
 
     func testSecurePasswordAccessibilityAndRapidLogin() throws {

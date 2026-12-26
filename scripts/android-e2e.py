@@ -45,7 +45,7 @@ def main():
         ui.wait('Рады видеть вас', timeout=30)
         assert ui.find('Сервер') is None
         ui.screenshot('01-login')
-        ui.tap('Помощь со входом'); ui.tap('Настройки подключения')
+        ui.tap('Подключение')
         ui.wait('Адрес сервера')
         if ui.find('http://10.0.2.2:8080', contains=True) is not None:
             ui.tap('Назад')

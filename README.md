@@ -62,6 +62,8 @@ xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
 
 Xcode сам вызывает Gradle для общего framework. Simulator использует ad hoc signing с entitlements для Keychain; платный аккаунт Apple не требуется. Для физического iPhone нужно выбрать собственную signing team в Xcode.
 
+[Обновлённая форма входа и регистрации — реальные экраны Android/iOS](screens/auth-refresh/README.md).
+
 ## Сценарии и проверка
 
 [USE_CASES.md](USE_CASES.md) описывает вход, регистрацию, поиск, медиатеку, прогресс и оценку, конфликт версий, удаление, профиль и восстановление после сетевой ошибки. [Условие лабораторной](docs/lab-4/assignment.md). Настоящие снимки экранов хранятся в `screens/`.
